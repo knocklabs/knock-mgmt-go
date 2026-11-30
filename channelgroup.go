@@ -121,8 +121,7 @@ type ChannelGroup struct {
 	//
 	// Any of "any", "all".
 	Operator ChannelGroupOperator `json:"operator" api:"required"`
-	// Whether this channel group was created by the system or a user. Only user
-	// created channel groups can be modified.
+	// Whether this channel group was created by the system or a user.
 	//
 	// Any of "system", "user".
 	Source ChannelGroupSource `json:"source" api:"required"`
@@ -181,8 +180,7 @@ const (
 	ChannelGroupOperatorAll ChannelGroupOperator = "all"
 )
 
-// Whether this channel group was created by the system or a user. Only user
-// created channel groups can be modified.
+// Whether this channel group was created by the system or a user.
 type ChannelGroupSource string
 
 const (
