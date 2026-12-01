@@ -777,3 +777,15 @@ Response Types:
 Methods:
 
 - <code title="post /v1/feedback">client.Feedback.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#FeedbackService.New">New</a>(ctx <a href="https://pkg.go.dev/context">context</a>.<a href="https://pkg.go.dev/context#Context">Context</a>, body <a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go">knockmapi</a>.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#FeedbackNewParams">FeedbackNewParams</a>) (\*<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go">knockmapi</a>.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#FeedbackNewResponse">FeedbackNewResponse</a>, <a href="https://pkg.go.dev/builtin#error">error</a>)</code>
+
+# ChannelProviders
+
+Response Types:
+
+- <a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go">knockmapi</a>.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#ChannelProvider">ChannelProvider</a>
+- <a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go">knockmapi</a>.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#ChannelProviderListResponse">ChannelProviderListResponse</a>
+
+Methods:
+
+- <code title="get /v1/channel_providers/{provider_id}">client.ChannelProviders.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#ChannelProviderService.Get">Get</a>(ctx <a href="https://pkg.go.dev/context">context</a>.<a href="https://pkg.go.dev/context#Context">Context</a>, providerID <a href="https://pkg.go.dev/builtin#string">string</a>) (\*<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go">knockmapi</a>.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#ChannelProvider">ChannelProvider</a>, <a href="https://pkg.go.dev/builtin#error">error</a>)</code>
+- <code title="get /v1/channel_providers">client.ChannelProviders.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#ChannelProviderService.List">List</a>(ctx <a href="https://pkg.go.dev/context">context</a>.<a href="https://pkg.go.dev/context#Context">Context</a>) (\*<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go">knockmapi</a>.<a href="https://pkg.go.dev/github.com/knocklabs/knock-mgmt-go#ChannelProviderListResponse">ChannelProviderListResponse</a>, <a href="https://pkg.go.dev/builtin#error">error</a>)</code>

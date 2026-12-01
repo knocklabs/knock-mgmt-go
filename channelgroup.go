@@ -76,7 +76,14 @@ func (r *ChannelGroupService) ListAutoPaging(ctx context.Context, query ChannelG
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
 
-// Archives (soft deletes) a channel group by key.
+// Archives (soft deletes) a channel group by key. Channel groups are account-wide,
+// so this deletes the group in every environment.
+//
+// Returns a 422 with the code `channel_group_in_use` while a workflow that isn't
+// archived, or a broadcast that hasn't been sent, targets the group in any
+// environment or branch. Knock checks both a workflow's saved changes and its
+// published version. Deleting a group frees its key, so upserting the same key
+// afterward creates a new channel group.
 func (r *ChannelGroupService) Delete(ctx context.Context, channelGroupKey string, opts ...option.RequestOption) (err error) {
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)
@@ -89,7 +96,12 @@ func (r *ChannelGroupService) Delete(ctx context.Context, channelGroupKey string
 	return err
 }
 
-// Creates or updates a channel group by key.
+// Creates or updates a channel group by key. Channel groups are account-wide, so a
+// change takes effect immediately in every environment, without a commit.
+//
+// When `operator` is `any` and the group has more than one rule, every rule except
+// the last must be an `if` or `unless` rule. Returns a 422 when an `always` rule
+// comes before the last rule.
 func (r *ChannelGroupService) Upsert(ctx context.Context, channelGroupKey string, body ChannelGroupUpsertParams, opts ...option.RequestOption) (res *ChannelGroupUpsertResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if channelGroupKey == "" {
@@ -116,8 +128,8 @@ type ChannelGroup struct {
 	Key string `json:"key" api:"required"`
 	// The human-readable name of the channel group.
 	Name string `json:"name" api:"required"`
-	// Determines how the channel rules are applied ('any' means any rule can match,
-	// 'all' means all rules must match).
+	// How many matching rules send. `any` sends through the first matching rule's
+	// channel only. `all` sends through every matching rule's channel.
 	//
 	// Any of "any", "all".
 	Operator ChannelGroupOperator `json:"operator" api:"required"`
@@ -171,8 +183,8 @@ const (
 	ChannelGroupChannelTypeHTTP       ChannelGroupChannelType = "http"
 )
 
-// Determines how the channel rules are applied ('any' means any rule can match,
-// 'all' means all rules must match).
+// How many matching rules send. `any` sends through the first matching rule's
+// channel only. `all` sends through every matching rule's channel.
 type ChannelGroupOperator string
 
 const (
@@ -346,8 +358,9 @@ type ChannelGroupUpsertParamsChannelGroup struct {
 	Name string `json:"name" api:"required"`
 	// Rules for determining which channels should be used.
 	ChannelRules []ChannelGroupUpsertParamsChannelGroupChannelRule `json:"channel_rules,omitzero"`
-	// Determines how the channel rules are applied ('any' means any rule can match,
-	// 'all' means all rules must match). Defaults to 'any'.
+	// How many matching rules send. `any` sends through the first matching rule's
+	// channel only. `all` sends through every matching rule's channel. Defaults to
+	// `any`.
 	//
 	// Any of "any", "all".
 	Operator string `json:"operator,omitzero"`

@@ -33,7 +33,6 @@ func TestWebhookNewWithOptionalParams(t *testing.T) {
 			Active:      knockmapi.Bool(true),
 			Description: knockmapi.String("My webhook endpoint"),
 		},
-		Branch:      knockmapi.String("feature-branch"),
 		Environment: knockmapi.String("development"),
 	})
 	if err != nil {
@@ -62,7 +61,6 @@ func TestWebhookGetWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
 		knockmapi.WebhookGetParams{
-			Branch:      knockmapi.String("feature-branch"),
 			Environment: knockmapi.String("development"),
 		},
 	)
@@ -98,7 +96,6 @@ func TestWebhookUpdateWithOptionalParams(t *testing.T) {
 				Active:      knockmapi.Bool(true),
 				Description: knockmapi.String("My webhook endpoint"),
 			},
-			Branch:      knockmapi.String("feature-branch"),
 			Environment: knockmapi.String("development"),
 		},
 	)
@@ -128,7 +125,6 @@ func TestWebhookListWithOptionalParams(t *testing.T) {
 		Active:      knockmapi.Bool(true),
 		After:       knockmapi.String("after"),
 		Before:      knockmapi.String("before"),
-		Branch:      knockmapi.String("feature-branch"),
 		Environment: knockmapi.String("development"),
 		EventType:   knockmapi.String("event_type"),
 		Limit:       knockmapi.Int(0),
@@ -159,7 +155,6 @@ func TestWebhookDeleteWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e",
 		knockmapi.WebhookDeleteParams{
-			Branch:      knockmapi.String("feature-branch"),
 			Environment: knockmapi.String("development"),
 		},
 	)

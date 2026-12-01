@@ -229,10 +229,6 @@ func (r *WebhookDeleteResponse) UnmarshalJSON(data []byte) error {
 type WebhookNewParams struct {
 	// The request body for creating or updating an outbound webhook.
 	Webhook WebhookRequestParam `json:"webhook,omitzero" api:"required"`
-	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
-	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
 	paramObj
@@ -255,10 +251,6 @@ func (r WebhookNewParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookGetParams struct {
-	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
-	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
 	paramObj
@@ -275,10 +267,6 @@ func (r WebhookGetParams) URLQuery() (v url.Values, err error) {
 type WebhookUpdateParams struct {
 	// The request body for creating or updating an outbound webhook.
 	Webhook WebhookRequestParam `json:"webhook,omitzero" api:"required"`
-	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
-	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
 	paramObj
@@ -307,10 +295,6 @@ type WebhookListParams struct {
 	After param.Opt[string] `query:"after,omitzero" json:"-"`
 	// The cursor to fetch entries before.
 	Before param.Opt[string] `query:"before,omitzero" json:"-"`
-	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
-	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
 	// Filter webhooks by event type in dotted format (e.g. `message.sent`).
@@ -329,10 +313,6 @@ func (r WebhookListParams) URLQuery() (v url.Values, err error) {
 }
 
 type WebhookDeleteParams struct {
-	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
-	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
 	paramObj
