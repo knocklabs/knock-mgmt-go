@@ -210,7 +210,8 @@ func (r *AudienceUnion) UnmarshalJSON(data []byte) error {
 
 // A condition to evaluate for audience membership.
 type AudienceCondition struct {
-	// The operator to use when evaluating the condition.
+	// The operator to use when evaluating the condition. `is_audience_member` and
+	// `is_not_audience_member` can't be used when creating or updating an audience.
 	//
 	// Any of "equal_to", "not_equal_to", "greater_than", "less_than",
 	// "greater_than_or_equal_to", "less_than_or_equal_to", "contains", "not_contains",
@@ -223,7 +224,8 @@ type AudienceCondition struct {
 	// expressions like `recipient.plan` or `recipient.created_at`.
 	Property string `json:"property" api:"required"`
 	// The argument to compare against. Can be a static value (string, number, boolean)
-	// or a dynamic path expression.
+	// or a dynamic path expression. For `is_timestamp_between`, a JSON object with ISO
+	// 8601 `start` and `end` datetimes, where `start` is before `end`.
 	Argument string `json:"argument" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
@@ -250,7 +252,8 @@ func (r AudienceCondition) ToParam() AudienceConditionParam {
 	return param.Override[AudienceConditionParam](json.RawMessage(r.RawJSON()))
 }
 
-// The operator to use when evaluating the condition.
+// The operator to use when evaluating the condition. `is_audience_member` and
+// `is_not_audience_member` can't be used when creating or updating an audience.
 type AudienceConditionOperator string
 
 const (
@@ -283,7 +286,8 @@ const (
 //
 // The properties Operator, Property are required.
 type AudienceConditionParam struct {
-	// The operator to use when evaluating the condition.
+	// The operator to use when evaluating the condition. `is_audience_member` and
+	// `is_not_audience_member` can't be used when creating or updating an audience.
 	//
 	// Any of "equal_to", "not_equal_to", "greater_than", "less_than",
 	// "greater_than_or_equal_to", "less_than_or_equal_to", "contains", "not_contains",
@@ -296,7 +300,8 @@ type AudienceConditionParam struct {
 	// expressions like `recipient.plan` or `recipient.created_at`.
 	Property string `json:"property" api:"required"`
 	// The argument to compare against. Can be a static value (string, number, boolean)
-	// or a dynamic path expression.
+	// or a dynamic path expression. For `is_timestamp_between`, a JSON object with ISO
+	// 8601 `start` and `end` datetimes, where `start` is before `end`.
 	Argument param.Opt[string] `json:"argument,omitzero"`
 	paramObj
 }
@@ -425,7 +430,7 @@ type AudienceRequestDynamicParam struct {
 	Description param.Opt[string] `json:"description,omitzero"`
 	// A list of segments that define the dynamic audience membership criteria. Each
 	// segment contains one or more conditions joined by AND. Multiple segments are
-	// joined by OR.
+	// joined by OR. At most 10 segments.
 	Segments []AudienceRequestDynamicSegmentParam `json:"segments,omitzero"`
 	// The type of audience. Set to `dynamic` for dynamic audiences.
 	//
@@ -444,7 +449,7 @@ func (r *AudienceRequestDynamicParam) UnmarshalJSON(data []byte) error {
 
 // The property Conditions is required.
 type AudienceRequestDynamicSegmentParam struct {
-	// A list of conditions within this segment, joined by AND.
+	// A list of conditions within this segment, joined by AND. At most 10 conditions.
 	Conditions []AudienceConditionParam `json:"conditions,omitzero" api:"required"`
 	paramObj
 }
