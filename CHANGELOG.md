@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.17.0](https://github.com/knocklabs/knock-mgmt-go/compare/v0.16.0...v0.17.0) (2026-12-02)
+
+
+### Features
+
+* add discard, revert, archive, and proof-of-work account creation (v0.1.1812) ([ca6b921](https://github.com/knocklabs/knock-mgmt-go/commit/ca6b921969c403188e789e03f6a1d799571e5289))
+* add listing and retrieving channel providers with their settings (v0.1.1825) ([49b2283](https://github.com/knocklabs/knock-mgmt-go/commit/49b2283a19442f74117960345a6734e14e0b1fb2))
+* add warehouse upsert, archive, connection test, and sync retry methods (v0.1.1833) ([71933b9](https://github.com/knocklabs/knock-mgmt-go/commit/71933b967654ea7af33f4e3ea910043a139bfc27))
+* Create, update, and delete environments and delete sources via the SDK (v0.1.1813) ([5d6c2d9](https://github.com/knocklabs/knock-mgmt-go/commit/5d6c2d99d6c055c6066836caa8b94060096a624e))
+* update mapi spec to v0.1.1822 ([a3250da](https://github.com/knocklabs/knock-mgmt-go/commit/a3250da420023f4f9750cae8a17c8666ba3f294a))
+
+
+### Bug Fixes
+
+* cap audience segments and conditions at 10 items in upsert and validate (v0.1.1829) ([088be2c](https://github.com/knocklabs/knock-mgmt-go/commit/088be2ca9b26ea44ca673e82b9404a3f81be5316))
+
 ## [0.16.0](https://github.com/knocklabs/knock-mgmt-go/compare/v0.15.0...v0.16.0) (2026-11-17)
 
 
