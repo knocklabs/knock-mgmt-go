@@ -79,6 +79,24 @@ func (r *WarehouseSyncService) ListAutoPaging(ctx context.Context, query Warehou
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
 
+// Archives a warehouse sync in a given environment and stops it from running. A
+// sync lives in one environment, so no other environment is changed. Records it
+// already imported stay in Knock, and its key can be used for a new sync.
+// Archiving can't be undone.
+//
+// Returns a 404 when no live sync has the key, including when it's already
+// archived.
+func (r *WarehouseSyncService) Delete(ctx context.Context, warehouseSyncKey string, body WarehouseSyncDeleteParams, opts ...option.RequestOption) (res *WarehouseSyncDeleteResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if warehouseSyncKey == "" {
+		err = errors.New("missing required warehouse_sync_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/warehouse_syncs/%s", warehouseSyncKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, body, &res, opts...)
+	return res, err
+}
+
 // Returns the most recent runs of a warehouse sync, newest first.
 func (r *WarehouseSyncService) ListRuns(ctx context.Context, warehouseSyncKey string, query WarehouseSyncListRunsParams, opts ...option.RequestOption) (res *WarehouseSyncListRunsResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
@@ -88,6 +106,20 @@ func (r *WarehouseSyncService) ListRuns(ctx context.Context, warehouseSyncKey st
 	}
 	path := fmt.Sprintf("v1/warehouse_syncs/%s/runs", warehouseSyncKey)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
+// Delivers the published warehouse sync again after its delivery failed, when its
+// `status` is `delivery_failed`. The last version that delivered keeps running
+// until this succeeds. Refused for any other status.
+func (r *WarehouseSyncService) RetryDelivery(ctx context.Context, warehouseSyncKey string, body WarehouseSyncRetryDeliveryParams, opts ...option.RequestOption) (res *WarehouseSyncRetryDeliveryResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if warehouseSyncKey == "" {
+		err = errors.New("missing required warehouse_sync_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/warehouse_syncs/%s/retry_delivery", warehouseSyncKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
 	return res, err
 }
 
@@ -648,6 +680,24 @@ func (r *WarehouseSyncTargetParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// The response from archiving a warehouse sync.
+type WarehouseSyncDeleteResponse struct {
+	// The result of the archive operation.
+	Result string `json:"result" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Result      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseSyncDeleteResponse) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseSyncDeleteResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // A paginated list of WarehouseSyncRun. Contains a list of entries and page
 // information.
 type WarehouseSyncListRunsResponse struct {
@@ -742,6 +792,25 @@ type WarehouseSyncListRunsResponseEntryError struct {
 // Returns the unmodified JSON received from the API
 func (r WarehouseSyncListRunsResponseEntryError) RawJSON() string { return r.JSON.raw }
 func (r *WarehouseSyncListRunsResponseEntryError) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the WarehouseSync response under the `warehouse_sync` key.
+type WarehouseSyncRetryDeliveryResponse struct {
+	// A warehouse sync reads rows from a warehouse on a schedule and writes them to
+	// Knock as users, tenants, objects, audience members, or subscriptions.
+	WarehouseSync WarehouseSync `json:"warehouse_sync" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		WarehouseSync respjson.Field
+		ExtraFields   map[string]respjson.Field
+		raw           string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseSyncRetryDeliveryResponse) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseSyncRetryDeliveryResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -864,6 +933,21 @@ func (r WarehouseSyncListParams) URLQuery() (v url.Values, err error) {
 	})
 }
 
+type WarehouseSyncDeleteParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [WarehouseSyncDeleteParams]'s query parameters as
+// `url.Values`.
+func (r WarehouseSyncDeleteParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
 type WarehouseSyncListRunsParams struct {
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -873,6 +957,21 @@ type WarehouseSyncListRunsParams struct {
 // URLQuery serializes [WarehouseSyncListRunsParams]'s query parameters as
 // `url.Values`.
 func (r WarehouseSyncListRunsParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type WarehouseSyncRetryDeliveryParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [WarehouseSyncRetryDeliveryParams]'s query parameters as
+// `url.Values`.
+func (r WarehouseSyncRetryDeliveryParams) URLQuery() (v url.Values, err error) {
 	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
 		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,

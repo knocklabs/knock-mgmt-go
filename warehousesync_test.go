@@ -72,6 +72,35 @@ func TestWarehouseSyncListWithOptionalParams(t *testing.T) {
 	}
 }
 
+func TestWarehouseSyncDeleteWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := knockmapi.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithServiceToken("My Service Token"),
+	)
+	_, err := client.WarehouseSyncs.Delete(
+		context.TODO(),
+		"warehouse_sync_key",
+		knockmapi.WarehouseSyncDeleteParams{
+			Environment: knockmapi.String("development"),
+		},
+	)
+	if err != nil {
+		var apierr *knockmapi.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
 func TestWarehouseSyncListRunsWithOptionalParams(t *testing.T) {
 	t.Skip("Mock server tests are disabled")
 	baseURL := "http://localhost:4010"
@@ -89,6 +118,35 @@ func TestWarehouseSyncListRunsWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"warehouse_sync_key",
 		knockmapi.WarehouseSyncListRunsParams{
+			Environment: knockmapi.String("development"),
+		},
+	)
+	if err != nil {
+		var apierr *knockmapi.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestWarehouseSyncRetryDeliveryWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := knockmapi.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithServiceToken("My Service Token"),
+	)
+	_, err := client.WarehouseSyncs.RetryDelivery(
+		context.TODO(),
+		"warehouse_sync_key",
+		knockmapi.WarehouseSyncRetryDeliveryParams{
 			Environment: knockmapi.String("development"),
 		},
 	)

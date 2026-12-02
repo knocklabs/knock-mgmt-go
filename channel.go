@@ -168,6 +168,8 @@ type ChannelEnvironmentSettings struct {
 	// Channel-type-specific settings (e.g., from_address for email). Structure varies
 	// by channel type.
 	ChannelSettings map[string]any `json:"channel_settings" api:"nullable"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnion `json:"conditions" api:"nullable"`
 	// Provider-specific settings (e.g., API keys, credentials). Structure varies by
 	// provider. Secret values are obfuscated unless they are Liquid templates.
 	ProviderSettings map[string]any `json:"provider_settings" api:"nullable"`
@@ -177,6 +179,7 @@ type ChannelEnvironmentSettings struct {
 		IsSandbox        respjson.Field
 		IsValid          respjson.Field
 		ChannelSettings  respjson.Field
+		Conditions       respjson.Field
 		ProviderSettings respjson.Field
 		ExtraFields      map[string]respjson.Field
 		raw              string

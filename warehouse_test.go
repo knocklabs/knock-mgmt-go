@@ -42,6 +42,44 @@ func TestWarehouseGetWithOptionalParams(t *testing.T) {
 	}
 }
 
+func TestWarehouseUpdateWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := knockmapi.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithServiceToken("My Service Token"),
+	)
+	_, err := client.Warehouses.Update(
+		context.TODO(),
+		"warehouse_key",
+		knockmapi.WarehouseUpdateParams{
+			Warehouse: knockmapi.WarehouseUpdateParamsWarehouse{
+				ConnectionSettings: map[string]any{
+					"database": "bar",
+					"host":     "bar",
+					"username": "bar",
+				},
+				Name: knockmapi.String("Analytics"),
+				Type: "snowflake",
+			},
+			Environment: knockmapi.String("development"),
+		},
+	)
+	if err != nil {
+		var apierr *knockmapi.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
 func TestWarehouseListWithOptionalParams(t *testing.T) {
 	t.Skip("Mock server tests are disabled")
 	baseURL := "http://localhost:4010"
@@ -61,6 +99,64 @@ func TestWarehouseListWithOptionalParams(t *testing.T) {
 		Environment: knockmapi.String("development"),
 		Limit:       knockmapi.Int(0),
 	})
+	if err != nil {
+		var apierr *knockmapi.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestWarehouseDeleteWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := knockmapi.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithServiceToken("My Service Token"),
+	)
+	_, err := client.Warehouses.Delete(
+		context.TODO(),
+		"warehouse_key",
+		knockmapi.WarehouseDeleteParams{
+			Environment: knockmapi.String("development"),
+		},
+	)
+	if err != nil {
+		var apierr *knockmapi.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestWarehouseTestWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := knockmapi.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithServiceToken("My Service Token"),
+	)
+	_, err := client.Warehouses.Test(
+		context.TODO(),
+		"warehouse_key",
+		knockmapi.WarehouseTestParams{
+			Environment: knockmapi.String("development"),
+		},
+	)
 	if err != nil {
 		var apierr *knockmapi.Error
 		if errors.As(err, &apierr) {

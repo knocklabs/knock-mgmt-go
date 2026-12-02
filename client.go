@@ -83,6 +83,9 @@ type Client struct {
 	// Feedback lets you report bugs, friction, and feature requests to Knock.
 	Feedback         FeedbackService
 	ChannelProviders ChannelProviderService
+	// Guides let you define in-app guides that can be displayed to users based on
+	// priority and other conditions.
+	GuideGroups GuideGroupService
 }
 
 // DefaultClientOptions read from the environment (KNOCK_SERVICE_TOKEN,
@@ -149,6 +152,7 @@ func NewClient(opts ...option.RequestOption) (r Client) {
 	r.Warehouses = NewWarehouseService(opts...)
 	r.Feedback = NewFeedbackService(opts...)
 	r.ChannelProviders = NewChannelProviderService(opts...)
+	r.GuideGroups = NewGuideGroupService(opts...)
 
 	return
 }
