@@ -6679,16 +6679,19 @@ type WorkflowTriggerEventsUnion struct {
 	// This field is from variant [WorkflowTriggerEventsSourceEvent].
 	IntegrationSourceID string `json:"integration_source_id"`
 	// This field is from variant [WorkflowTriggerEventsSourceEvent].
+	IntegrationSourceKey string `json:"integration_source_key"`
+	// This field is from variant [WorkflowTriggerEventsSourceEvent].
 	TriggerParameters WorkflowTriggerEventsSourceEventTriggerParameters `json:"trigger_parameters"`
 	JSON              struct {
-		AudienceActionType  respjson.Field
-		AudienceKey         respjson.Field
-		Type                respjson.Field
-		EventName           respjson.Field
-		EventType           respjson.Field
-		IntegrationSourceID respjson.Field
-		TriggerParameters   respjson.Field
-		raw                 string
+		AudienceActionType   respjson.Field
+		AudienceKey          respjson.Field
+		Type                 respjson.Field
+		EventName            respjson.Field
+		EventType            respjson.Field
+		IntegrationSourceID  respjson.Field
+		IntegrationSourceKey respjson.Field
+		TriggerParameters    respjson.Field
+		raw                  string
 	} `json:"-"`
 }
 
@@ -6785,21 +6788,29 @@ type WorkflowTriggerEventsSourceEvent struct {
 	//
 	// Any of "track".
 	EventType string `json:"event_type" api:"required"`
-	// The ID of the integration source that emits the event.
-	IntegrationSourceID string `json:"integration_source_id" api:"required" format:"uuid"`
 	// The trigger event type.
 	Type constant.SourceEvent `json:"type" default:"source_event"`
+	// The ID of the integration source that emits the event. One of
+	// `integration_source_id` or `integration_source_key` is required. Ignored when
+	// `integration_source_key` is also given and resolves.
+	IntegrationSourceID string `json:"integration_source_id" format:"uuid"`
+	// The key of the integration source that emits the event. One of
+	// `integration_source_id` or `integration_source_key` is required. Takes
+	// precedence over `integration_source_id` when both are given. Prefer this field,
+	// since keys are portable across accounts.
+	IntegrationSourceKey string `json:"integration_source_key"`
 	// Optional parameters to customize the triggered workflow run.
 	TriggerParameters WorkflowTriggerEventsSourceEventTriggerParameters `json:"trigger_parameters" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		EventName           respjson.Field
-		EventType           respjson.Field
-		IntegrationSourceID respjson.Field
-		Type                respjson.Field
-		TriggerParameters   respjson.Field
-		ExtraFields         map[string]respjson.Field
-		raw                 string
+		EventName            respjson.Field
+		EventType            respjson.Field
+		Type                 respjson.Field
+		IntegrationSourceID  respjson.Field
+		IntegrationSourceKey respjson.Field
+		TriggerParameters    respjson.Field
+		ExtraFields          map[string]respjson.Field
+		raw                  string
 	} `json:"-"`
 }
 
@@ -6847,11 +6858,10 @@ func WorkflowTriggerEventsParamOfAudience(audienceActionType string, audienceKey
 	return WorkflowTriggerEventsUnionParam{OfAudience: &audience}
 }
 
-func WorkflowTriggerEventsParamOfSourceEvent(eventName string, eventType string, integrationSourceID string) WorkflowTriggerEventsUnionParam {
+func WorkflowTriggerEventsParamOfSourceEvent(eventName string, eventType string) WorkflowTriggerEventsUnionParam {
 	var sourceEvent WorkflowTriggerEventsSourceEventParam
 	sourceEvent.EventName = eventName
 	sourceEvent.EventType = eventType
-	sourceEvent.IntegrationSourceID = integrationSourceID
 	return WorkflowTriggerEventsUnionParam{OfSourceEvent: &sourceEvent}
 }
 
@@ -6914,8 +6924,16 @@ func (u WorkflowTriggerEventsUnionParam) GetEventType() *string {
 
 // Returns a pointer to the underlying variant's property, if present.
 func (u WorkflowTriggerEventsUnionParam) GetIntegrationSourceID() *string {
-	if vt := u.OfSourceEvent; vt != nil {
-		return &vt.IntegrationSourceID
+	if vt := u.OfSourceEvent; vt != nil && vt.IntegrationSourceID.Valid() {
+		return &vt.IntegrationSourceID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowTriggerEventsUnionParam) GetIntegrationSourceKey() *string {
+	if vt := u.OfSourceEvent; vt != nil && vt.IntegrationSourceKey.Valid() {
+		return &vt.IntegrationSourceKey.Value
 	}
 	return nil
 }
@@ -6983,7 +7001,7 @@ func init() {
 // an integration source. Read more in the
 // [docs](https://docs.knock.app/integrations/sources/streams).
 //
-// The properties EventName, EventType, IntegrationSourceID, Type are required.
+// The properties EventName, EventType, Type are required.
 type WorkflowTriggerEventsSourceEventParam struct {
 	// The name of the event that triggers the workflow.
 	EventName string `json:"event_name" api:"required"`
@@ -6991,8 +7009,15 @@ type WorkflowTriggerEventsSourceEventParam struct {
 	//
 	// Any of "track".
 	EventType string `json:"event_type,omitzero" api:"required"`
-	// The ID of the integration source that emits the event.
-	IntegrationSourceID string `json:"integration_source_id" api:"required" format:"uuid"`
+	// The ID of the integration source that emits the event. One of
+	// `integration_source_id` or `integration_source_key` is required. Ignored when
+	// `integration_source_key` is also given and resolves.
+	IntegrationSourceID param.Opt[string] `json:"integration_source_id,omitzero" format:"uuid"`
+	// The key of the integration source that emits the event. One of
+	// `integration_source_id` or `integration_source_key` is required. Takes
+	// precedence over `integration_source_id` when both are given. Prefer this field,
+	// since keys are portable across accounts.
+	IntegrationSourceKey param.Opt[string] `json:"integration_source_key,omitzero"`
 	// Optional parameters to customize the triggered workflow run.
 	TriggerParameters WorkflowTriggerEventsSourceEventTriggerParametersParam `json:"trigger_parameters,omitzero"`
 	// The trigger event type.
