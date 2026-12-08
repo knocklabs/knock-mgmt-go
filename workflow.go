@@ -8266,9 +8266,14 @@ type WorkflowRunParams struct {
 	Recipients []WorkflowRunParamsRecipientUnion `json:"recipients,omitzero" api:"required"`
 	// A key to cancel the workflow run.
 	CancellationKey param.Opt[string] `json:"cancellation_key,omitzero"`
-	// When set, runs only this message-sending channel step. Guide steps, legacy
-	// in-app steps, and unknown ids are rejected.
+	// The id of a message-sending channel step to run on its own. Prefer `step_ref`,
+	// which takes priority when both are set. Guide steps, legacy in-app steps, and
+	// unknown ids are rejected.
 	StepID param.Opt[string] `json:"step_id,omitzero" format:"uuid"`
+	// When set, runs only the message-sending channel step with this `ref`. Takes
+	// priority over `step_id`. Guide steps, legacy in-app steps, and unknown refs are
+	// rejected.
+	StepRef param.Opt[string] `json:"step_ref,omitzero"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
 	// resolved from Development after the account default is injected. When
 	// `environment` is supplied, it must be `"development"`.

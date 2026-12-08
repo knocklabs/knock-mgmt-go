@@ -200,8 +200,9 @@ func TestWorkflowRunWithOptionalParams(t *testing.T) {
 			Data: map[string]any{
 				"park_id": "bar",
 			},
-			StepID: knockmapi.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
-			Tenant: knockmapi.String("tenant"),
+			StepID:  knockmapi.String("182bd5e5-6e1a-4fe4-a799-aa6d9a6ab26e"),
+			StepRef: knockmapi.String("step_ref"),
+			Tenant:  knockmapi.String("tenant"),
 		},
 	)
 	if err != nil {

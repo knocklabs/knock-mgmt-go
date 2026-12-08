@@ -1549,9 +1549,14 @@ func (r BroadcastCancelParams) URLQuery() (v url.Values, err error) {
 type BroadcastRunParams struct {
 	// The user to run the broadcast for.
 	Recipient BroadcastRunParamsRecipient `json:"recipient,omitzero" api:"required"`
-	// When set, runs only this message-sending channel step. Guide steps, legacy
-	// in-app steps, and unknown ids are rejected.
+	// The id of a message-sending channel step to run on its own. Prefer `step_ref`,
+	// which takes priority when both are set. Guide steps, legacy in-app steps, and
+	// unknown ids are rejected.
 	StepID param.Opt[string] `json:"step_id,omitzero" format:"uuid"`
+	// When set, runs only the message-sending channel step with this `ref`. Takes
+	// priority over `step_id`. Guide steps, legacy in-app steps, and unknown refs are
+	// rejected.
+	StepRef param.Opt[string] `json:"step_ref,omitzero"`
 	// The tenant to associate the broadcast run with. Must not contain whitespace.
 	Tenant param.Opt[string] `json:"tenant,omitzero"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
