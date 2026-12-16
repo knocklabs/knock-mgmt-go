@@ -187,7 +187,7 @@ type WarehouseSync struct {
 	Environment string `json:"environment" api:"required"`
 	// How often the sync runs, in minutes.
 	//
-	// Any of 10, 15, 60, 360, 720, 1440.
+	// Any of 15, 60, 360, 720, 1440.
 	FrequencyMinutes int64 `json:"frequency_minutes" api:"required"`
 	// Whether the sync has a draft that hasn't been published.
 	HasUnpublishedChanges bool `json:"has_unpublished_changes" api:"required"`
@@ -999,7 +999,7 @@ type WarehouseSyncUpdateSettingsParams struct {
 	Enabled param.Opt[bool] `json:"enabled,omitzero"`
 	// How often the sync runs, in minutes.
 	//
-	// Any of 10, 15, 60, 360, 720, 1440.
+	// Any of 15, 60, 360, 720, 1440.
 	FrequencyMinutes int64 `json:"frequency_minutes,omitzero"`
 	paramObj
 }

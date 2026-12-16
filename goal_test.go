@@ -157,9 +157,9 @@ func TestGoalUpsertWithOptionalParams(t *testing.T) {
 			Goal: knockmapi.GoalRequestParam{
 				Condition: knockmapi.GoalConditionParam{
 					Event: knockmapi.GoalConditionEventUnionParam{
-						OfWorkflowWaitForEventIntegrationSourceEvent: &knockmapi.GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam{
+						OfWorkflowWaitForEventIntegrationSourceEvent: &knockmapi.WorkflowWaitForEventIntegrationSourceEventParam{
 							EventKey:             "order.completed",
-							EventType:            "integration_source",
+							EventType:            knockmapi.WorkflowWaitForEventIntegrationSourceEventEventTypeIntegrationSource,
 							IntegrationSourceKey: "stripe",
 							RecipientPath:        knockmapi.String("body.userId"),
 						},
@@ -210,9 +210,9 @@ func TestGoalValidateWithOptionalParams(t *testing.T) {
 			Goal: knockmapi.GoalRequestParam{
 				Condition: knockmapi.GoalConditionParam{
 					Event: knockmapi.GoalConditionEventUnionParam{
-						OfWorkflowWaitForEventIntegrationSourceEvent: &knockmapi.GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam{
+						OfWorkflowWaitForEventIntegrationSourceEvent: &knockmapi.WorkflowWaitForEventIntegrationSourceEventParam{
 							EventKey:             "order.completed",
-							EventType:            "integration_source",
+							EventType:            knockmapi.WorkflowWaitForEventIntegrationSourceEventEventTypeIntegrationSource,
 							IntegrationSourceKey: "stripe",
 							RecipientPath:        knockmapi.String("body.userId"),
 						},

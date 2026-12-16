@@ -199,8 +199,9 @@ type Broadcast struct {
 	//
 	// Any of "draft", "scheduled", "sent".
 	Status BroadcastStatus `json:"status" api:"required"`
-	// A list of broadcast step objects in the broadcast. Broadcasts only support
-	// channel, branch, and delay steps.
+	// A list of broadcast step objects in the broadcast. Broadcasts support channel,
+	// delay, branch, random cohort, update data, update object, update tenant, update
+	// user, and wait for event steps.
 	Steps []BroadcastStepUnion `json:"steps" api:"required"`
 	// The timestamp of when the broadcast was last updated. (read-only).
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
@@ -266,7 +267,10 @@ const (
 // BroadcastStepUnion contains all possible properties and values from
 // [WorkflowWebhookStep], [WorkflowInAppFeedStep], [WorkflowInAppGuideStep],
 // [WorkflowChatStep], [WorkflowSMSStep], [WorkflowPushStep], [WorkflowEmailStep],
-// [WorkflowBranchStep], [WorkflowDelayStep], [WorkflowRandomCohortStep].
+// [WorkflowBranchStep], [WorkflowDelayStep], [WorkflowRandomCohortStep],
+// [WorkflowUpdateDataStep], [WorkflowUpdateObjectStep],
+// [WorkflowUpdateTenantStep], [WorkflowUpdateUserStep],
+// [WorkflowWaitForEventStep].
 //
 // Use the methods beginning with 'As' to cast the union to one of its variants.
 type BroadcastStepUnion struct {
@@ -290,8 +294,11 @@ type BroadcastStepUnion struct {
 	GuideKey string `json:"guide_key"`
 	// This field is from variant [WorkflowBranchStep].
 	Branches []WorkflowBranchStepBranch `json:"branches"`
-	// This field is from variant [WorkflowDelayStep].
-	Settings WorkflowDelayStepSettings `json:"settings"`
+	// This field is a union of [WorkflowDelayStepSettings],
+	// [WorkflowUpdateDataStepSettings], [WorkflowUpdateObjectStepSettings],
+	// [WorkflowUpdateTenantStepSettings], [WorkflowUpdateUserStepSettings],
+	// [WorkflowWaitForEventStepSettingsUnion]
+	Settings BroadcastStepUnionSettings `json:"settings"`
 	// This field is from variant [WorkflowRandomCohortStep].
 	CohortBranches []WorkflowRandomCohortStepBranch `json:"cohort_branches"`
 	// This field is from variant [WorkflowRandomCohortStep].
@@ -363,6 +370,31 @@ func (u BroadcastStepUnion) AsWorkflowDelayStep() (v WorkflowDelayStep) {
 }
 
 func (u BroadcastStepUnion) AsWorkflowRandomCohortStep() (v WorkflowRandomCohortStep) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u BroadcastStepUnion) AsWorkflowUpdateDataStep() (v WorkflowUpdateDataStep) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u BroadcastStepUnion) AsWorkflowUpdateObjectStep() (v WorkflowUpdateObjectStep) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u BroadcastStepUnion) AsWorkflowUpdateTenantStep() (v WorkflowUpdateTenantStep) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u BroadcastStepUnion) AsWorkflowUpdateUserStep() (v WorkflowUpdateUserStep) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u BroadcastStepUnion) AsWorkflowWaitForEventStep() (v WorkflowWaitForEventStep) {
 	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
 	return
 }
@@ -524,6 +556,142 @@ func (r *BroadcastStepUnionChannelOverrides) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// BroadcastStepUnionSettings is an implicit subunion of [BroadcastStepUnion].
+// BroadcastStepUnionSettings provides convenient access to the sub-properties of
+// the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [BroadcastStepUnion].
+type BroadcastStepUnionSettings struct {
+	// This field is from variant [WorkflowDelayStepSettings].
+	DelayFor Duration `json:"delay_for"`
+	// This field is from variant [WorkflowDelayStepSettings].
+	DelayUntilFieldPath string `json:"delay_until_field_path"`
+	// This field is from variant [WorkflowDelayStepSettings].
+	DelayUntilTimeWindows []WorkflowDelayStepSettingsDelayUntilTimeWindow `json:"delay_until_time_windows"`
+	// This field is from variant [WorkflowDelayStepSettings].
+	WorkflowVersionMode string `json:"workflow_version_mode"`
+	// This field is from variant [WorkflowUpdateDataStepSettings].
+	Data             string `json:"data"`
+	RecipientGid     string `json:"recipient_gid"`
+	UpdateProperties string `json:"update_properties"`
+	RecipientMode    string `json:"recipient_mode"`
+	// This field is a union of [WorkflowWaitForEventIntegrationSourceEvent],
+	// [WorkflowWaitForEventStepSettingsObject2Event],
+	// [WorkflowWaitForEventStepSettingsObject3Event],
+	// [WorkflowWaitForEventAudienceEvent],
+	// [WorkflowWaitForEventStepSettingsObject5Event]
+	Event BroadcastStepUnionSettingsEvent `json:"event"`
+	// This field is from variant [WorkflowWaitForEventStepSettingsUnion].
+	ExpiresAfter Duration `json:"expires_after"`
+	// This field is a union of
+	// [[]WorkflowWaitForEventStepSettingsObjectMatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject2MatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject3MatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject4MatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject5MatchCondition]
+	MatchConditions BroadcastStepUnionSettingsMatchConditions `json:"match_conditions"`
+	OnMatch         string                                    `json:"on_match"`
+	OnTimeout       string                                    `json:"on_timeout"`
+	JSON            struct {
+		DelayFor              respjson.Field
+		DelayUntilFieldPath   respjson.Field
+		DelayUntilTimeWindows respjson.Field
+		WorkflowVersionMode   respjson.Field
+		Data                  respjson.Field
+		RecipientGid          respjson.Field
+		UpdateProperties      respjson.Field
+		RecipientMode         respjson.Field
+		Event                 respjson.Field
+		ExpiresAfter          respjson.Field
+		MatchConditions       respjson.Field
+		OnMatch               respjson.Field
+		OnTimeout             respjson.Field
+		raw                   string
+	} `json:"-"`
+}
+
+func (r *BroadcastStepUnionSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// BroadcastStepUnionSettingsEvent is an implicit subunion of [BroadcastStepUnion].
+// BroadcastStepUnionSettingsEvent provides convenient access to the sub-properties
+// of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [BroadcastStepUnion].
+type BroadcastStepUnionSettingsEvent struct {
+	EventKey  string `json:"event_key"`
+	EventType string `json:"event_type"`
+	// This field is from variant [WorkflowWaitForEventIntegrationSourceEvent].
+	IntegrationSourceKey string `json:"integration_source_key"`
+	// This field is from variant [WorkflowWaitForEventIntegrationSourceEvent].
+	RecipientPath string `json:"recipient_path"`
+	SourceKey     string `json:"source_key"`
+	// This field is from variant [WorkflowWaitForEventStepSettingsObject2Event].
+	SourceType string `json:"source_type"`
+	// This field is from variant [WorkflowWaitForEventAudienceEvent].
+	AudienceKey string `json:"audience_key"`
+	JSON        struct {
+		EventKey             respjson.Field
+		EventType            respjson.Field
+		IntegrationSourceKey respjson.Field
+		RecipientPath        respjson.Field
+		SourceKey            respjson.Field
+		SourceType           respjson.Field
+		AudienceKey          respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+func (r *BroadcastStepUnionSettingsEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// BroadcastStepUnionSettingsMatchConditions is an implicit subunion of
+// [BroadcastStepUnion]. BroadcastStepUnionSettingsMatchConditions provides
+// convenient access to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [BroadcastStepUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfWorkflowWaitForEventStepSettingsObjectMatchConditions
+// OfWorkflowWaitForEventStepSettingsObject2MatchConditions
+// OfWorkflowWaitForEventStepSettingsObject3MatchConditions
+// OfWorkflowWaitForEventStepSettingsObject4MatchConditions
+// OfWorkflowWaitForEventStepSettingsObject5MatchConditions]
+type BroadcastStepUnionSettingsMatchConditions struct {
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObjectMatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObjectMatchConditions []WorkflowWaitForEventStepSettingsObjectMatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject2MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject2MatchConditions []WorkflowWaitForEventStepSettingsObject2MatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject3MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject3MatchConditions []WorkflowWaitForEventStepSettingsObject3MatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject4MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject4MatchConditions []WorkflowWaitForEventStepSettingsObject4MatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject5MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject5MatchConditions []WorkflowWaitForEventStepSettingsObject5MatchCondition `json:",inline"`
+	JSON                                                     struct {
+		OfWorkflowWaitForEventStepSettingsObjectMatchConditions  respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject2MatchConditions respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject3MatchConditions respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject4MatchConditions respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject5MatchConditions respjson.Field
+		raw                                                      string
+	} `json:"-"`
+}
+
+func (r *BroadcastStepUnionSettingsMatchConditions) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // A map of broadcast settings.
 type BroadcastSettings struct {
 	// Whether the broadcast is commercial. Defaults to true.
@@ -553,8 +721,9 @@ func (r *BroadcastSettings) UnmarshalJSON(data []byte) error {
 type BroadcastRequestParam struct {
 	// A name for the broadcast. Must be at maximum 255 characters in length.
 	Name string `json:"name" api:"required"`
-	// A list of broadcast step objects in the broadcast. Broadcasts only support
-	// channel, branch, and delay steps.
+	// A list of broadcast step objects in the broadcast. Broadcasts support channel,
+	// delay, branch, random cohort, update data, update object, update tenant, update
+	// user, and wait for event steps.
 	Steps []BroadcastRequestStepUnionParam `json:"steps,omitzero" api:"required"`
 	// The timestamp of when the broadcast is scheduled to be sent.
 	ScheduledAt param.Opt[time.Time] `json:"scheduled_at,omitzero" format:"date-time"`
@@ -595,6 +764,11 @@ type BroadcastRequestStepUnionParam struct {
 	OfWorkflowBranchStep       *WorkflowBranchStepParam       `json:",omitzero,inline"`
 	OfWorkflowDelayStep        *WorkflowDelayStepParam        `json:",omitzero,inline"`
 	OfWorkflowRandomCohortStep *WorkflowRandomCohortStepParam `json:",omitzero,inline"`
+	OfWorkflowUpdateDataStep   *WorkflowUpdateDataStepParam   `json:",omitzero,inline"`
+	OfWorkflowUpdateObjectStep *WorkflowUpdateObjectStepParam `json:",omitzero,inline"`
+	OfWorkflowUpdateTenantStep *WorkflowUpdateTenantStepParam `json:",omitzero,inline"`
+	OfWorkflowUpdateUserStep   *WorkflowUpdateUserStepParam   `json:",omitzero,inline"`
+	OfWorkflowWaitForEventStep *WorkflowWaitForEventStepParam `json:",omitzero,inline"`
 	paramUnion
 }
 
@@ -608,7 +782,12 @@ func (u BroadcastRequestStepUnionParam) MarshalJSON() ([]byte, error) {
 		u.OfWorkflowEmailStep,
 		u.OfWorkflowBranchStep,
 		u.OfWorkflowDelayStep,
-		u.OfWorkflowRandomCohortStep)
+		u.OfWorkflowRandomCohortStep,
+		u.OfWorkflowUpdateDataStep,
+		u.OfWorkflowUpdateObjectStep,
+		u.OfWorkflowUpdateTenantStep,
+		u.OfWorkflowUpdateUserStep,
+		u.OfWorkflowWaitForEventStep)
 }
 func (u *BroadcastRequestStepUnionParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, u)
@@ -635,6 +814,16 @@ func (u *BroadcastRequestStepUnionParam) asAny() any {
 		return u.OfWorkflowDelayStep
 	} else if !param.IsOmitted(u.OfWorkflowRandomCohortStep) {
 		return u.OfWorkflowRandomCohortStep
+	} else if !param.IsOmitted(u.OfWorkflowUpdateDataStep) {
+		return u.OfWorkflowUpdateDataStep
+	} else if !param.IsOmitted(u.OfWorkflowUpdateObjectStep) {
+		return u.OfWorkflowUpdateObjectStep
+	} else if !param.IsOmitted(u.OfWorkflowUpdateTenantStep) {
+		return u.OfWorkflowUpdateTenantStep
+	} else if !param.IsOmitted(u.OfWorkflowUpdateUserStep) {
+		return u.OfWorkflowUpdateUserStep
+	} else if !param.IsOmitted(u.OfWorkflowWaitForEventStep) {
+		return u.OfWorkflowWaitForEventStep
 	}
 	return nil
 }
@@ -651,14 +840,6 @@ func (u BroadcastRequestStepUnionParam) GetGuideKey() *string {
 func (u BroadcastRequestStepUnionParam) GetBranches() []WorkflowBranchStepBranchParam {
 	if vt := u.OfWorkflowBranchStep; vt != nil {
 		return vt.Branches
-	}
-	return nil
-}
-
-// Returns a pointer to the underlying variant's property, if present.
-func (u BroadcastRequestStepUnionParam) GetSettings() *WorkflowDelayStepSettingsParam {
-	if vt := u.OfWorkflowDelayStep; vt != nil {
-		return &vt.Settings
 	}
 	return nil
 }
@@ -701,6 +882,16 @@ func (u BroadcastRequestStepUnionParam) GetRef() *string {
 		return (*string)(&vt.Ref)
 	} else if vt := u.OfWorkflowRandomCohortStep; vt != nil {
 		return (*string)(&vt.Ref)
+	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
+		return (*string)(&vt.Ref)
+	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
+		return (*string)(&vt.Ref)
+	} else if vt := u.OfWorkflowUpdateTenantStep; vt != nil {
+		return (*string)(&vt.Ref)
+	} else if vt := u.OfWorkflowUpdateUserStep; vt != nil {
+		return (*string)(&vt.Ref)
+	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil {
+		return (*string)(&vt.Ref)
 	}
 	return nil
 }
@@ -726,6 +917,16 @@ func (u BroadcastRequestStepUnionParam) GetType() *string {
 	} else if vt := u.OfWorkflowDelayStep; vt != nil {
 		return (*string)(&vt.Type)
 	} else if vt := u.OfWorkflowRandomCohortStep; vt != nil {
+		return (*string)(&vt.Type)
+	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
+		return (*string)(&vt.Type)
+	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
+		return (*string)(&vt.Type)
+	} else if vt := u.OfWorkflowUpdateTenantStep; vt != nil {
+		return (*string)(&vt.Type)
+	} else if vt := u.OfWorkflowUpdateUserStep; vt != nil {
+		return (*string)(&vt.Type)
+	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil {
 		return (*string)(&vt.Type)
 	}
 	return nil
@@ -813,6 +1014,16 @@ func (u BroadcastRequestStepUnionParam) GetDescription() *string {
 		return &vt.Description.Value
 	} else if vt := u.OfWorkflowRandomCohortStep; vt != nil && vt.Description.Valid() {
 		return &vt.Description.Value
+	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil && vt.Description.Valid() {
+		return &vt.Description.Value
+	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil && vt.Description.Valid() {
+		return &vt.Description.Value
+	} else if vt := u.OfWorkflowUpdateTenantStep; vt != nil && vt.Description.Valid() {
+		return &vt.Description.Value
+	} else if vt := u.OfWorkflowUpdateUserStep; vt != nil && vt.Description.Valid() {
+		return &vt.Description.Value
+	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil && vt.Description.Valid() {
+		return &vt.Description.Value
 	}
 	return nil
 }
@@ -838,6 +1049,16 @@ func (u BroadcastRequestStepUnionParam) GetName() *string {
 	} else if vt := u.OfWorkflowDelayStep; vt != nil && vt.Name.Valid() {
 		return &vt.Name.Value
 	} else if vt := u.OfWorkflowRandomCohortStep; vt != nil && vt.Name.Valid() {
+		return &vt.Name.Value
+	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil && vt.Name.Valid() {
+		return &vt.Name.Value
+	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil && vt.Name.Valid() {
+		return &vt.Name.Value
+	} else if vt := u.OfWorkflowUpdateTenantStep; vt != nil && vt.Name.Valid() {
+		return &vt.Name.Value
+	} else if vt := u.OfWorkflowUpdateUserStep; vt != nil && vt.Name.Valid() {
+		return &vt.Name.Value
+	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil && vt.Name.Valid() {
 		return &vt.Name.Value
 	}
 	return nil
@@ -1136,6 +1357,16 @@ func (u BroadcastRequestStepUnionParam) GetConditions() *ConditionGroupUnionPara
 		return &vt.Conditions
 	} else if vt := u.OfWorkflowDelayStep; vt != nil {
 		return &vt.Conditions
+	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
+		return &vt.Conditions
+	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
+		return &vt.Conditions
+	} else if vt := u.OfWorkflowUpdateTenantStep; vt != nil {
+		return &vt.Conditions
+	} else if vt := u.OfWorkflowUpdateUserStep; vt != nil {
+		return &vt.Conditions
+	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil {
+		return &vt.Conditions
 	}
 	return nil
 }
@@ -1310,6 +1541,309 @@ func (u broadcastRequestStepUnionParamChannelOverrides) GetLinkTracking() *bool 
 	return nil
 }
 
+// Returns a subunion which exports methods to access subproperties
+//
+// Or use AsAny() to get the underlying value
+func (u BroadcastRequestStepUnionParam) GetSettings() (res broadcastRequestStepUnionParamSettings) {
+	if vt := u.OfWorkflowDelayStep; vt != nil {
+		res.any = &vt.Settings
+	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
+		res.any = &vt.Settings
+	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
+		res.any = &vt.Settings
+	} else if vt := u.OfWorkflowUpdateTenantStep; vt != nil {
+		res.any = &vt.Settings
+	} else if vt := u.OfWorkflowUpdateUserStep; vt != nil {
+		res.any = &vt.Settings
+	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil {
+		res.any = vt.Settings.asAny()
+	}
+	return
+}
+
+// Can have the runtime types [*WorkflowDelayStepSettingsParam],
+// [*WorkflowUpdateDataStepSettingsParam],
+// [*WorkflowUpdateObjectStepSettingsParam],
+// [*WorkflowUpdateTenantStepSettingsParam],
+// [*WorkflowUpdateUserStepSettingsParam],
+// [*WorkflowWaitForEventStepSettingsObjectParam],
+// [*WorkflowWaitForEventStepSettingsObject2Param],
+// [*WorkflowWaitForEventStepSettingsObject3Param],
+// [*WorkflowWaitForEventStepSettingsObject4Param],
+// [*WorkflowWaitForEventStepSettingsObject5Param]
+type broadcastRequestStepUnionParamSettings struct{ any }
+
+// Use the following switch statement to get the type of the union:
+//
+//	switch u.AsAny().(type) {
+//	case *knockmapi.WorkflowDelayStepSettingsParam:
+//	case *knockmapi.WorkflowUpdateDataStepSettingsParam:
+//	case *knockmapi.WorkflowUpdateObjectStepSettingsParam:
+//	case *knockmapi.WorkflowUpdateTenantStepSettingsParam:
+//	case *knockmapi.WorkflowUpdateUserStepSettingsParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObjectParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject2Param:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject3Param:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject4Param:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject5Param:
+//	default:
+//	    fmt.Errorf("not present")
+//	}
+func (u broadcastRequestStepUnionParamSettings) AsAny() any { return u.any }
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetDelayFor() *DurationParam {
+	switch vt := u.any.(type) {
+	case *WorkflowDelayStepSettingsParam:
+		return &vt.DelayFor
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetDelayUntilFieldPath() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowDelayStepSettingsParam:
+		return paramutil.AddrIfPresent(vt.DelayUntilFieldPath)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetDelayUntilTimeWindows() []WorkflowDelayStepSettingsDelayUntilTimeWindowParam {
+	switch vt := u.any.(type) {
+	case *WorkflowDelayStepSettingsParam:
+		return vt.DelayUntilTimeWindows
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetWorkflowVersionMode() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowDelayStepSettingsParam:
+		return &vt.WorkflowVersionMode
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetData() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowUpdateDataStepSettingsParam:
+		return &vt.Data
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetRecipientGid() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowUpdateObjectStepSettingsParam:
+		return (*string)(&vt.RecipientGid)
+	case *WorkflowUpdateTenantStepSettingsParam:
+		return paramutil.AddrIfPresent(vt.RecipientGid)
+	case *WorkflowUpdateUserStepSettingsParam:
+		return paramutil.AddrIfPresent(vt.RecipientGid)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetUpdateProperties() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowUpdateObjectStepSettingsParam:
+		return (*string)(&vt.UpdateProperties)
+	case *WorkflowUpdateTenantStepSettingsParam:
+		return (*string)(&vt.UpdateProperties)
+	case *WorkflowUpdateUserStepSettingsParam:
+		return (*string)(&vt.UpdateProperties)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetRecipientMode() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowUpdateTenantStepSettingsParam:
+		return (*string)(&vt.RecipientMode)
+	case *WorkflowUpdateUserStepSettingsParam:
+		return (*string)(&vt.RecipientMode)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetOnMatch() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsUnionParam:
+		return vt.GetOnMatch()
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetOnTimeout() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsUnionParam:
+		return vt.GetOnTimeout()
+	}
+	return nil
+}
+
+// Returns a subunion which exports methods to access subproperties
+//
+// Or use AsAny() to get the underlying value
+func (u broadcastRequestStepUnionParamSettings) GetEvent() (res broadcastRequestStepUnionParamSettingsEvent) {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsUnionParam:
+		res.any = vt.GetEvent()
+	}
+	return res
+}
+
+// Can have the runtime types [*WorkflowWaitForEventIntegrationSourceEventParam],
+// [*WorkflowWaitForEventStepSettingsObject2EventParam],
+// [*WorkflowWaitForEventStepSettingsObject3EventParam],
+// [*WorkflowWaitForEventAudienceEventParam],
+// [*WorkflowWaitForEventStepSettingsObject5EventParam]
+type broadcastRequestStepUnionParamSettingsEvent struct{ any }
+
+// Use the following switch statement to get the type of the union:
+//
+//	switch u.AsAny().(type) {
+//	case *knockmapi.WorkflowWaitForEventIntegrationSourceEventParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject2EventParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject3EventParam:
+//	case *knockmapi.WorkflowWaitForEventAudienceEventParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject5EventParam:
+//	default:
+//	    fmt.Errorf("not present")
+//	}
+func (u broadcastRequestStepUnionParamSettingsEvent) AsAny() any { return u.any }
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetIntegrationSourceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return &vt.IntegrationSourceKey
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetRecipientPath() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return paramutil.AddrIfPresent(vt.RecipientPath)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetSourceType() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return &vt.SourceType
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetAudienceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventAudienceEventParam:
+		return &vt.AudienceKey
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetEventKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventStepSettingsObject3EventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventAudienceEventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventStepSettingsObject5EventParam:
+		return (*string)(&vt.EventKey)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetEventType() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventStepSettingsObject3EventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventAudienceEventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventStepSettingsObject5EventParam:
+		return (*string)(&vt.EventType)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamSettingsEvent) GetSourceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return (*string)(&vt.SourceKey)
+	case *WorkflowWaitForEventStepSettingsObject3EventParam:
+		return (*string)(&vt.SourceKey)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's ExpiresAfter property, if present.
+func (u broadcastRequestStepUnionParamSettings) GetExpiresAfter() *DurationParam {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsUnionParam:
+		return vt.GetExpiresAfter()
+	}
+	return nil
+}
+
+// Returns a subunion which exports methods to access subproperties
+//
+// Or use AsAny() to get the underlying value
+func (u broadcastRequestStepUnionParamSettings) GetMatchConditions() (res broadcastRequestStepUnionParamSettingsMatchConditions) {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsUnionParam:
+		res.any = vt.GetMatchConditions()
+	}
+	return res
+}
+
+// Can have the runtime types
+// [_[]WorkflowWaitForEventStepSettingsObjectMatchConditionParam],
+// [_[]WorkflowWaitForEventStepSettingsObject2MatchConditionParam],
+// [_[]WorkflowWaitForEventStepSettingsObject3MatchConditionParam],
+// [_[]WorkflowWaitForEventStepSettingsObject4MatchConditionParam],
+// [\*[]WorkflowWaitForEventStepSettingsObject5MatchConditionParam]
+type broadcastRequestStepUnionParamSettingsMatchConditions struct{ any }
+
+// Use the following switch statement to get the type of the union:
+//
+//	switch u.AsAny().(type) {
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObjectMatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject2MatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject3MatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject4MatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject5MatchConditionParam:
+//	default:
+//	    fmt.Errorf("not present")
+//	}
+func (u broadcastRequestStepUnionParamSettingsMatchConditions) AsAny() any { return u.any }
+
 // A map of broadcast settings.
 type BroadcastRequestSettingsParam struct {
 	// Whether the broadcast is commercial. Defaults to true.
@@ -1327,6 +1861,1281 @@ func (r BroadcastRequestSettingsParam) MarshalJSON() (data []byte, err error) {
 }
 func (r *BroadcastRequestSettingsParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+// A wait for event function step that pauses a workflow until a matching event is
+// received.
+type WorkflowWaitForEventStep struct {
+	// The reference key of the workflow step. Must be unique per workflow.
+	Ref string `json:"ref" api:"required"`
+	// The settings for the wait for event step. When `event.event_type` is `message`
+	// or `workflow`, `match_conditions` is required.
+	Settings WorkflowWaitForEventStepSettingsUnion `json:"settings" api:"required"`
+	// The type of the workflow step.
+	//
+	// Any of "wait_for_event".
+	Type WorkflowWaitForEventStepType `json:"type" api:"required"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnion `json:"conditions" api:"nullable"`
+	// An arbitrary string attached to a workflow step. Useful for adding notes about
+	// the workflow for internal purposes.
+	Description string `json:"description" api:"nullable"`
+	// A name for the workflow step.
+	Name string `json:"name" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Ref         respjson.Field
+		Settings    respjson.Field
+		Type        respjson.Field
+		Conditions  respjson.Field
+		Description respjson.Field
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStep) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStep) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this WorkflowWaitForEventStep to a
+// WorkflowWaitForEventStepParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// WorkflowWaitForEventStepParam.Overrides()
+func (r WorkflowWaitForEventStep) ToParam() WorkflowWaitForEventStepParam {
+	return param.Override[WorkflowWaitForEventStepParam](json.RawMessage(r.RawJSON()))
+}
+
+// WorkflowWaitForEventStepSettingsUnion contains all possible properties and
+// values from [WorkflowWaitForEventStepSettingsObject],
+// [WorkflowWaitForEventStepSettingsObject2],
+// [WorkflowWaitForEventStepSettingsObject3],
+// [WorkflowWaitForEventStepSettingsObject4],
+// [WorkflowWaitForEventStepSettingsObject5].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+type WorkflowWaitForEventStepSettingsUnion struct {
+	// This field is a union of [WorkflowWaitForEventIntegrationSourceEvent],
+	// [WorkflowWaitForEventStepSettingsObject2Event],
+	// [WorkflowWaitForEventStepSettingsObject3Event],
+	// [WorkflowWaitForEventAudienceEvent],
+	// [WorkflowWaitForEventStepSettingsObject5Event]
+	Event WorkflowWaitForEventStepSettingsUnionEvent `json:"event"`
+	// This field is from variant [WorkflowWaitForEventStepSettingsObject].
+	ExpiresAfter Duration `json:"expires_after"`
+	// This field is a union of
+	// [[]WorkflowWaitForEventStepSettingsObjectMatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject2MatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject3MatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject4MatchCondition],
+	// [[]WorkflowWaitForEventStepSettingsObject5MatchCondition]
+	MatchConditions WorkflowWaitForEventStepSettingsUnionMatchConditions `json:"match_conditions"`
+	OnMatch         string                                               `json:"on_match"`
+	OnTimeout       string                                               `json:"on_timeout"`
+	JSON            struct {
+		Event           respjson.Field
+		ExpiresAfter    respjson.Field
+		MatchConditions respjson.Field
+		OnMatch         respjson.Field
+		OnTimeout       respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+func (u WorkflowWaitForEventStepSettingsUnion) AsWorkflowWaitForEventStepSettingsObject() (v WorkflowWaitForEventStepSettingsObject) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WorkflowWaitForEventStepSettingsUnion) AsWorkflowWaitForEventStepSettingsObject2() (v WorkflowWaitForEventStepSettingsObject2) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WorkflowWaitForEventStepSettingsUnion) AsWorkflowWaitForEventStepSettingsObject3() (v WorkflowWaitForEventStepSettingsObject3) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WorkflowWaitForEventStepSettingsUnion) AsWorkflowWaitForEventStepSettingsObject4() (v WorkflowWaitForEventStepSettingsObject4) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WorkflowWaitForEventStepSettingsUnion) AsWorkflowWaitForEventStepSettingsObject5() (v WorkflowWaitForEventStepSettingsObject5) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u WorkflowWaitForEventStepSettingsUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *WorkflowWaitForEventStepSettingsUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// WorkflowWaitForEventStepSettingsUnionEvent is an implicit subunion of
+// [WorkflowWaitForEventStepSettingsUnion].
+// WorkflowWaitForEventStepSettingsUnionEvent provides convenient access to the
+// sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [WorkflowWaitForEventStepSettingsUnion].
+type WorkflowWaitForEventStepSettingsUnionEvent struct {
+	EventKey  string `json:"event_key"`
+	EventType string `json:"event_type"`
+	// This field is from variant [WorkflowWaitForEventIntegrationSourceEvent].
+	IntegrationSourceKey string `json:"integration_source_key"`
+	// This field is from variant [WorkflowWaitForEventIntegrationSourceEvent].
+	RecipientPath string `json:"recipient_path"`
+	SourceKey     string `json:"source_key"`
+	// This field is from variant [WorkflowWaitForEventStepSettingsObject2Event].
+	SourceType string `json:"source_type"`
+	// This field is from variant [WorkflowWaitForEventAudienceEvent].
+	AudienceKey string `json:"audience_key"`
+	JSON        struct {
+		EventKey             respjson.Field
+		EventType            respjson.Field
+		IntegrationSourceKey respjson.Field
+		RecipientPath        respjson.Field
+		SourceKey            respjson.Field
+		SourceType           respjson.Field
+		AudienceKey          respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+func (r *WorkflowWaitForEventStepSettingsUnionEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// WorkflowWaitForEventStepSettingsUnionMatchConditions is an implicit subunion of
+// [WorkflowWaitForEventStepSettingsUnion].
+// WorkflowWaitForEventStepSettingsUnionMatchConditions provides convenient access
+// to the sub-properties of the union.
+//
+// For type safety it is recommended to directly use a variant of the
+// [WorkflowWaitForEventStepSettingsUnion].
+//
+// If the underlying value is not a json object, one of the following properties
+// will be valid: OfWorkflowWaitForEventStepSettingsObjectMatchConditions
+// OfWorkflowWaitForEventStepSettingsObject2MatchConditions
+// OfWorkflowWaitForEventStepSettingsObject3MatchConditions
+// OfWorkflowWaitForEventStepSettingsObject4MatchConditions
+// OfWorkflowWaitForEventStepSettingsObject5MatchConditions]
+type WorkflowWaitForEventStepSettingsUnionMatchConditions struct {
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObjectMatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObjectMatchConditions []WorkflowWaitForEventStepSettingsObjectMatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject2MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject2MatchConditions []WorkflowWaitForEventStepSettingsObject2MatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject3MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject3MatchConditions []WorkflowWaitForEventStepSettingsObject3MatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject4MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject4MatchConditions []WorkflowWaitForEventStepSettingsObject4MatchCondition `json:",inline"`
+	// This field will be present if the value is a
+	// [[]WorkflowWaitForEventStepSettingsObject5MatchCondition] instead of an object.
+	OfWorkflowWaitForEventStepSettingsObject5MatchConditions []WorkflowWaitForEventStepSettingsObject5MatchCondition `json:",inline"`
+	JSON                                                     struct {
+		OfWorkflowWaitForEventStepSettingsObjectMatchConditions  respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject2MatchConditions respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject3MatchConditions respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject4MatchConditions respjson.Field
+		OfWorkflowWaitForEventStepSettingsObject5MatchConditions respjson.Field
+		raw                                                      string
+	} `json:"-"`
+}
+
+func (r *WorkflowWaitForEventStepSettingsUnionMatchConditions) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for waiting on an integration source event.
+type WorkflowWaitForEventStepSettingsObject struct {
+	// An integration source event to wait for.
+	Event WorkflowWaitForEventIntegrationSourceEvent `json:"event" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter Duration `json:"expires_after" api:"nullable"`
+	// A list of condition groups the incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObjectMatchCondition `json:"match_conditions"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Event           respjson.Field
+		ExpiresAfter    respjson.Field
+		MatchConditions respjson.Field
+		OnMatch         respjson.Field
+		OnTimeout       respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type WorkflowWaitForEventStepSettingsObjectMatchCondition struct {
+	// A list of conditions.
+	Conditions []Condition `json:"conditions"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Conditions  respjson.Field
+		Operator    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObjectMatchCondition) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObjectMatchCondition) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for waiting on a message event.
+type WorkflowWaitForEventStepSettingsObject2 struct {
+	// A message event to wait for from a message source.
+	Event WorkflowWaitForEventStepSettingsObject2Event `json:"event" api:"required"`
+	// Required when waiting for a message event. A list of condition groups the
+	// incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject2MatchCondition `json:"match_conditions" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter Duration `json:"expires_after" api:"nullable"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Event           respjson.Field
+		MatchConditions respjson.Field
+		ExpiresAfter    respjson.Field
+		OnMatch         respjson.Field
+		OnTimeout       respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject2) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject2) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// A message event to wait for from a message source.
+type WorkflowWaitForEventStepSettingsObject2Event struct {
+	// The message lifecycle event to wait for.
+	//
+	// Any of "created", "queued", "sent", "not_sent", "delivered",
+	// "delivery_attempted", "undelivered", "bounced", "complaint", "read", "unread",
+	// "seen", "unseen", "archived", "unarchived", "interacted", "link_clicked".
+	EventKey string `json:"event_key" api:"required"`
+	// The type of event to wait for.
+	//
+	// Any of "message".
+	EventType string `json:"event_type" api:"required"`
+	// The key of the message source to scope the wait to.
+	SourceKey string `json:"source_key" api:"required"`
+	// The type of message source to scope the wait to.
+	//
+	// Any of "workflow", "broadcast", "guide".
+	SourceType string `json:"source_type" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EventKey    respjson.Field
+		EventType   respjson.Field
+		SourceKey   respjson.Field
+		SourceType  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject2Event) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject2Event) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type WorkflowWaitForEventStepSettingsObject2MatchCondition struct {
+	// A list of conditions.
+	Conditions []Condition `json:"conditions"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Conditions  respjson.Field
+		Operator    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject2MatchCondition) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject2MatchCondition) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for waiting on a workflow event.
+type WorkflowWaitForEventStepSettingsObject3 struct {
+	// A workflow lifecycle event to wait for from a child workflow run for the same
+	// recipient.
+	Event WorkflowWaitForEventStepSettingsObject3Event `json:"event" api:"required"`
+	// Required when waiting for a workflow event. A list of condition groups the
+	// incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject3MatchCondition `json:"match_conditions" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter Duration `json:"expires_after" api:"nullable"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Event           respjson.Field
+		MatchConditions respjson.Field
+		ExpiresAfter    respjson.Field
+		OnMatch         respjson.Field
+		OnTimeout       respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject3) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject3) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// A workflow lifecycle event to wait for from a child workflow run for the same
+// recipient.
+type WorkflowWaitForEventStepSettingsObject3Event struct {
+	// The workflow lifecycle event to wait for.
+	//
+	// Any of "started", "completed".
+	EventKey string `json:"event_key" api:"required"`
+	// The type of event to wait for.
+	//
+	// Any of "workflow".
+	EventType string `json:"event_type" api:"required"`
+	// The key of the workflow whose lifecycle event should match this wait.
+	SourceKey string `json:"source_key" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EventKey    respjson.Field
+		EventType   respjson.Field
+		SourceKey   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject3Event) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject3Event) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type WorkflowWaitForEventStepSettingsObject3MatchCondition struct {
+	// A list of conditions.
+	Conditions []Condition `json:"conditions"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Conditions  respjson.Field
+		Operator    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject3MatchCondition) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject3MatchCondition) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for waiting on an audience membership event.
+type WorkflowWaitForEventStepSettingsObject4 struct {
+	// An audience membership event to wait for when a recipient enters or exits an
+	// audience.
+	Event WorkflowWaitForEventAudienceEvent `json:"event" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter Duration `json:"expires_after" api:"nullable"`
+	// A list of condition groups the incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject4MatchCondition `json:"match_conditions"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Event           respjson.Field
+		ExpiresAfter    respjson.Field
+		MatchConditions respjson.Field
+		OnMatch         respjson.Field
+		OnTimeout       respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject4) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject4) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type WorkflowWaitForEventStepSettingsObject4MatchCondition struct {
+	// A list of conditions.
+	Conditions []Condition `json:"conditions"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Conditions  respjson.Field
+		Operator    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject4MatchCondition) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject4MatchCondition) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for waiting on a recipient change event.
+type WorkflowWaitForEventStepSettingsObject5 struct {
+	// A recipient updated event to wait for from the workflow recipient.
+	Event WorkflowWaitForEventStepSettingsObject5Event `json:"event" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter Duration `json:"expires_after" api:"nullable"`
+	// A list of condition groups the incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject5MatchCondition `json:"match_conditions"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Event           respjson.Field
+		ExpiresAfter    respjson.Field
+		MatchConditions respjson.Field
+		OnMatch         respjson.Field
+		OnTimeout       respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject5) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject5) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// A recipient updated event to wait for from the workflow recipient.
+type WorkflowWaitForEventStepSettingsObject5Event struct {
+	// The type of event to wait for.
+	//
+	// Any of "recipient".
+	EventType string `json:"event_type" api:"required"`
+	// Recipient lifecycle event to wait for. Always "updated" today.
+	//
+	// Any of "updated".
+	EventKey string `json:"event_key"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EventType   respjson.Field
+		EventKey    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject5Event) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject5Event) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+type WorkflowWaitForEventStepSettingsObject5MatchCondition struct {
+	// A list of conditions.
+	Conditions []Condition `json:"conditions"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Conditions  respjson.Field
+		Operator    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventStepSettingsObject5MatchCondition) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventStepSettingsObject5MatchCondition) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The type of the workflow step.
+type WorkflowWaitForEventStepType string
+
+const (
+	WorkflowWaitForEventStepTypeWaitForEvent WorkflowWaitForEventStepType = "wait_for_event"
+)
+
+// A wait for event function step that pauses a workflow until a matching event is
+// received.
+//
+// The properties Ref, Settings, Type are required.
+type WorkflowWaitForEventStepParam struct {
+	// The reference key of the workflow step. Must be unique per workflow.
+	Ref string `json:"ref" api:"required"`
+	// The settings for the wait for event step. When `event.event_type` is `message`
+	// or `workflow`, `match_conditions` is required.
+	Settings WorkflowWaitForEventStepSettingsUnionParam `json:"settings,omitzero" api:"required"`
+	// The type of the workflow step.
+	//
+	// Any of "wait_for_event".
+	Type WorkflowWaitForEventStepType `json:"type,omitzero" api:"required"`
+	// An arbitrary string attached to a workflow step. Useful for adding notes about
+	// the workflow for internal purposes.
+	Description param.Opt[string] `json:"description,omitzero"`
+	// A name for the workflow step.
+	Name param.Opt[string] `json:"name,omitzero"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnionParam `json:"conditions,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type WorkflowWaitForEventStepSettingsUnionParam struct {
+	OfWorkflowWaitForEventStepSettingsObject  *WorkflowWaitForEventStepSettingsObjectParam  `json:",omitzero,inline"`
+	OfWorkflowWaitForEventStepSettingsObject2 *WorkflowWaitForEventStepSettingsObject2Param `json:",omitzero,inline"`
+	OfWorkflowWaitForEventStepSettingsObject3 *WorkflowWaitForEventStepSettingsObject3Param `json:",omitzero,inline"`
+	OfWorkflowWaitForEventStepSettingsObject4 *WorkflowWaitForEventStepSettingsObject4Param `json:",omitzero,inline"`
+	OfWorkflowWaitForEventStepSettingsObject5 *WorkflowWaitForEventStepSettingsObject5Param `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u WorkflowWaitForEventStepSettingsUnionParam) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfWorkflowWaitForEventStepSettingsObject,
+		u.OfWorkflowWaitForEventStepSettingsObject2,
+		u.OfWorkflowWaitForEventStepSettingsObject3,
+		u.OfWorkflowWaitForEventStepSettingsObject4,
+		u.OfWorkflowWaitForEventStepSettingsObject5)
+}
+func (u *WorkflowWaitForEventStepSettingsUnionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+func (u *WorkflowWaitForEventStepSettingsUnionParam) asAny() any {
+	if !param.IsOmitted(u.OfWorkflowWaitForEventStepSettingsObject) {
+		return u.OfWorkflowWaitForEventStepSettingsObject
+	} else if !param.IsOmitted(u.OfWorkflowWaitForEventStepSettingsObject2) {
+		return u.OfWorkflowWaitForEventStepSettingsObject2
+	} else if !param.IsOmitted(u.OfWorkflowWaitForEventStepSettingsObject3) {
+		return u.OfWorkflowWaitForEventStepSettingsObject3
+	} else if !param.IsOmitted(u.OfWorkflowWaitForEventStepSettingsObject4) {
+		return u.OfWorkflowWaitForEventStepSettingsObject4
+	} else if !param.IsOmitted(u.OfWorkflowWaitForEventStepSettingsObject5) {
+		return u.OfWorkflowWaitForEventStepSettingsObject5
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowWaitForEventStepSettingsUnionParam) GetOnMatch() *string {
+	if vt := u.OfWorkflowWaitForEventStepSettingsObject; vt != nil {
+		return (*string)(&vt.OnMatch)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject2; vt != nil {
+		return (*string)(&vt.OnMatch)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject3; vt != nil {
+		return (*string)(&vt.OnMatch)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject4; vt != nil {
+		return (*string)(&vt.OnMatch)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject5; vt != nil {
+		return (*string)(&vt.OnMatch)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowWaitForEventStepSettingsUnionParam) GetOnTimeout() *string {
+	if vt := u.OfWorkflowWaitForEventStepSettingsObject; vt != nil {
+		return (*string)(&vt.OnTimeout)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject2; vt != nil {
+		return (*string)(&vt.OnTimeout)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject3; vt != nil {
+		return (*string)(&vt.OnTimeout)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject4; vt != nil {
+		return (*string)(&vt.OnTimeout)
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject5; vt != nil {
+		return (*string)(&vt.OnTimeout)
+	}
+	return nil
+}
+
+// Returns a subunion which exports methods to access subproperties
+//
+// Or use AsAny() to get the underlying value
+func (u WorkflowWaitForEventStepSettingsUnionParam) GetEvent() (res workflowWaitForEventStepSettingsUnionParamEvent) {
+	if vt := u.OfWorkflowWaitForEventStepSettingsObject; vt != nil {
+		res.any = &vt.Event
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject2; vt != nil {
+		res.any = &vt.Event
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject3; vt != nil {
+		res.any = &vt.Event
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject4; vt != nil {
+		res.any = &vt.Event
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject5; vt != nil {
+		res.any = &vt.Event
+	}
+	return
+}
+
+// Can have the runtime types [*WorkflowWaitForEventIntegrationSourceEventParam],
+// [*WorkflowWaitForEventStepSettingsObject2EventParam],
+// [*WorkflowWaitForEventStepSettingsObject3EventParam],
+// [*WorkflowWaitForEventAudienceEventParam],
+// [*WorkflowWaitForEventStepSettingsObject5EventParam]
+type workflowWaitForEventStepSettingsUnionParamEvent struct{ any }
+
+// Use the following switch statement to get the type of the union:
+//
+//	switch u.AsAny().(type) {
+//	case *knockmapi.WorkflowWaitForEventIntegrationSourceEventParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject2EventParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject3EventParam:
+//	case *knockmapi.WorkflowWaitForEventAudienceEventParam:
+//	case *knockmapi.WorkflowWaitForEventStepSettingsObject5EventParam:
+//	default:
+//	    fmt.Errorf("not present")
+//	}
+func (u workflowWaitForEventStepSettingsUnionParamEvent) AsAny() any { return u.any }
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetIntegrationSourceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return &vt.IntegrationSourceKey
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetRecipientPath() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return paramutil.AddrIfPresent(vt.RecipientPath)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetSourceType() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return &vt.SourceType
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetAudienceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventAudienceEventParam:
+		return &vt.AudienceKey
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetEventKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventStepSettingsObject3EventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventAudienceEventParam:
+		return (*string)(&vt.EventKey)
+	case *WorkflowWaitForEventStepSettingsObject5EventParam:
+		return (*string)(&vt.EventKey)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetEventType() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventIntegrationSourceEventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventStepSettingsObject3EventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventAudienceEventParam:
+		return (*string)(&vt.EventType)
+	case *WorkflowWaitForEventStepSettingsObject5EventParam:
+		return (*string)(&vt.EventType)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowWaitForEventStepSettingsUnionParamEvent) GetSourceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowWaitForEventStepSettingsObject2EventParam:
+		return (*string)(&vt.SourceKey)
+	case *WorkflowWaitForEventStepSettingsObject3EventParam:
+		return (*string)(&vt.SourceKey)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's ExpiresAfter property, if present.
+func (u WorkflowWaitForEventStepSettingsUnionParam) GetExpiresAfter() *DurationParam {
+	if vt := u.OfWorkflowWaitForEventStepSettingsObject; vt != nil {
+		return &vt.ExpiresAfter
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject2; vt != nil {
+		return &vt.ExpiresAfter
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject3; vt != nil {
+		return &vt.ExpiresAfter
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject4; vt != nil {
+		return &vt.ExpiresAfter
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject5; vt != nil {
+		return &vt.ExpiresAfter
+	}
+	return nil
+}
+
+// Returns a subunion which exports methods to access subproperties
+//
+// Or use AsAny() to get the underlying value
+func (u WorkflowWaitForEventStepSettingsUnionParam) GetMatchConditions() (res workflowWaitForEventStepSettingsUnionParamMatchConditions) {
+	if vt := u.OfWorkflowWaitForEventStepSettingsObject; vt != nil {
+		res.any = &vt.MatchConditions
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject2; vt != nil {
+		res.any = &vt.MatchConditions
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject3; vt != nil {
+		res.any = &vt.MatchConditions
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject4; vt != nil {
+		res.any = &vt.MatchConditions
+	} else if vt := u.OfWorkflowWaitForEventStepSettingsObject5; vt != nil {
+		res.any = &vt.MatchConditions
+	}
+	return
+}
+
+// Can have the runtime types
+// [_[]WorkflowWaitForEventStepSettingsObjectMatchConditionParam],
+// [_[]WorkflowWaitForEventStepSettingsObject2MatchConditionParam],
+// [_[]WorkflowWaitForEventStepSettingsObject3MatchConditionParam],
+// [_[]WorkflowWaitForEventStepSettingsObject4MatchConditionParam],
+// [\*[]WorkflowWaitForEventStepSettingsObject5MatchConditionParam]
+type workflowWaitForEventStepSettingsUnionParamMatchConditions struct{ any }
+
+// Use the following switch statement to get the type of the union:
+//
+//	switch u.AsAny().(type) {
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObjectMatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject2MatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject3MatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject4MatchConditionParam:
+//	case *[]knockmapi.WorkflowWaitForEventStepSettingsObject5MatchConditionParam:
+//	default:
+//	    fmt.Errorf("not present")
+//	}
+func (u workflowWaitForEventStepSettingsUnionParamMatchConditions) AsAny() any { return u.any }
+
+// Settings for waiting on an integration source event.
+//
+// The property Event is required.
+type WorkflowWaitForEventStepSettingsObjectParam struct {
+	// An integration source event to wait for.
+	Event WorkflowWaitForEventIntegrationSourceEventParam `json:"event,omitzero" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter DurationParam `json:"expires_after,omitzero"`
+	// A list of condition groups the incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObjectMatchConditionParam `json:"match_conditions,omitzero"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match,omitzero"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObjectParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObjectParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObjectParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObjectParam](
+		"on_match", "continue", "halt",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObjectParam](
+		"on_timeout", "continue", "halt",
+	)
+}
+
+type WorkflowWaitForEventStepSettingsObjectMatchConditionParam struct {
+	// A list of conditions.
+	Conditions []ConditionParam `json:"conditions,omitzero"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObjectMatchConditionParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObjectMatchConditionParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObjectMatchConditionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObjectMatchConditionParam](
+		"operator", "and",
+	)
+}
+
+// Settings for waiting on a message event.
+//
+// The properties Event, MatchConditions are required.
+type WorkflowWaitForEventStepSettingsObject2Param struct {
+	// A message event to wait for from a message source.
+	Event WorkflowWaitForEventStepSettingsObject2EventParam `json:"event,omitzero" api:"required"`
+	// Required when waiting for a message event. A list of condition groups the
+	// incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject2MatchConditionParam `json:"match_conditions,omitzero" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter DurationParam `json:"expires_after,omitzero"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match,omitzero"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject2Param) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject2Param
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject2Param) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject2Param](
+		"on_match", "continue", "halt",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject2Param](
+		"on_timeout", "continue", "halt",
+	)
+}
+
+// A message event to wait for from a message source.
+//
+// The properties EventKey, EventType, SourceKey, SourceType are required.
+type WorkflowWaitForEventStepSettingsObject2EventParam struct {
+	// The message lifecycle event to wait for.
+	//
+	// Any of "created", "queued", "sent", "not_sent", "delivered",
+	// "delivery_attempted", "undelivered", "bounced", "complaint", "read", "unread",
+	// "seen", "unseen", "archived", "unarchived", "interacted", "link_clicked".
+	EventKey string `json:"event_key,omitzero" api:"required"`
+	// The type of event to wait for.
+	//
+	// Any of "message".
+	EventType string `json:"event_type,omitzero" api:"required"`
+	// The key of the message source to scope the wait to.
+	SourceKey string `json:"source_key" api:"required"`
+	// The type of message source to scope the wait to.
+	//
+	// Any of "workflow", "broadcast", "guide".
+	SourceType string `json:"source_type,omitzero" api:"required"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject2EventParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject2EventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject2EventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject2EventParam](
+		"event_key", "created", "queued", "sent", "not_sent", "delivered", "delivery_attempted", "undelivered", "bounced", "complaint", "read", "unread", "seen", "unseen", "archived", "unarchived", "interacted", "link_clicked",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject2EventParam](
+		"event_type", "message",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject2EventParam](
+		"source_type", "workflow", "broadcast", "guide",
+	)
+}
+
+type WorkflowWaitForEventStepSettingsObject2MatchConditionParam struct {
+	// A list of conditions.
+	Conditions []ConditionParam `json:"conditions,omitzero"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject2MatchConditionParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject2MatchConditionParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject2MatchConditionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject2MatchConditionParam](
+		"operator", "and",
+	)
+}
+
+// Settings for waiting on a workflow event.
+//
+// The properties Event, MatchConditions are required.
+type WorkflowWaitForEventStepSettingsObject3Param struct {
+	// A workflow lifecycle event to wait for from a child workflow run for the same
+	// recipient.
+	Event WorkflowWaitForEventStepSettingsObject3EventParam `json:"event,omitzero" api:"required"`
+	// Required when waiting for a workflow event. A list of condition groups the
+	// incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject3MatchConditionParam `json:"match_conditions,omitzero" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter DurationParam `json:"expires_after,omitzero"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match,omitzero"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject3Param) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject3Param
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject3Param) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject3Param](
+		"on_match", "continue", "halt",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject3Param](
+		"on_timeout", "continue", "halt",
+	)
+}
+
+// A workflow lifecycle event to wait for from a child workflow run for the same
+// recipient.
+//
+// The properties EventKey, EventType, SourceKey are required.
+type WorkflowWaitForEventStepSettingsObject3EventParam struct {
+	// The workflow lifecycle event to wait for.
+	//
+	// Any of "started", "completed".
+	EventKey string `json:"event_key,omitzero" api:"required"`
+	// The type of event to wait for.
+	//
+	// Any of "workflow".
+	EventType string `json:"event_type,omitzero" api:"required"`
+	// The key of the workflow whose lifecycle event should match this wait.
+	SourceKey string `json:"source_key" api:"required"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject3EventParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject3EventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject3EventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject3EventParam](
+		"event_key", "started", "completed",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject3EventParam](
+		"event_type", "workflow",
+	)
+}
+
+type WorkflowWaitForEventStepSettingsObject3MatchConditionParam struct {
+	// A list of conditions.
+	Conditions []ConditionParam `json:"conditions,omitzero"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject3MatchConditionParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject3MatchConditionParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject3MatchConditionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject3MatchConditionParam](
+		"operator", "and",
+	)
+}
+
+// Settings for waiting on an audience membership event.
+//
+// The property Event is required.
+type WorkflowWaitForEventStepSettingsObject4Param struct {
+	// An audience membership event to wait for when a recipient enters or exits an
+	// audience.
+	Event WorkflowWaitForEventAudienceEventParam `json:"event,omitzero" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter DurationParam `json:"expires_after,omitzero"`
+	// A list of condition groups the incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject4MatchConditionParam `json:"match_conditions,omitzero"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match,omitzero"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject4Param) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject4Param
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject4Param) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject4Param](
+		"on_match", "continue", "halt",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject4Param](
+		"on_timeout", "continue", "halt",
+	)
+}
+
+type WorkflowWaitForEventStepSettingsObject4MatchConditionParam struct {
+	// A list of conditions.
+	Conditions []ConditionParam `json:"conditions,omitzero"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject4MatchConditionParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject4MatchConditionParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject4MatchConditionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject4MatchConditionParam](
+		"operator", "and",
+	)
+}
+
+// Settings for waiting on a recipient change event.
+//
+// The property Event is required.
+type WorkflowWaitForEventStepSettingsObject5Param struct {
+	// A recipient updated event to wait for from the workflow recipient.
+	Event WorkflowWaitForEventStepSettingsObject5EventParam `json:"event,omitzero" api:"required"`
+	// A duration of time, represented as a unit and a value.
+	ExpiresAfter DurationParam `json:"expires_after,omitzero"`
+	// A list of condition groups the incoming event must match to resolve the wait.
+	MatchConditions []WorkflowWaitForEventStepSettingsObject5MatchConditionParam `json:"match_conditions,omitzero"`
+	// The action to take when a matching event is received.
+	//
+	// Any of "continue", "halt".
+	OnMatch string `json:"on_match,omitzero"`
+	// The action to take when the wait expires before a match.
+	//
+	// Any of "continue", "halt".
+	OnTimeout string `json:"on_timeout,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject5Param) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject5Param
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject5Param) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject5Param](
+		"on_match", "continue", "halt",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject5Param](
+		"on_timeout", "continue", "halt",
+	)
+}
+
+// A recipient updated event to wait for from the workflow recipient.
+//
+// The property EventType is required.
+type WorkflowWaitForEventStepSettingsObject5EventParam struct {
+	// The type of event to wait for.
+	//
+	// Any of "recipient".
+	EventType string `json:"event_type,omitzero" api:"required"`
+	// Recipient lifecycle event to wait for. Always "updated" today.
+	//
+	// Any of "updated".
+	EventKey string `json:"event_key,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject5EventParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject5EventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject5EventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject5EventParam](
+		"event_type", "recipient",
+	)
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject5EventParam](
+		"event_key", "updated",
+	)
+}
+
+type WorkflowWaitForEventStepSettingsObject5MatchConditionParam struct {
+	// A list of conditions.
+	Conditions []ConditionParam `json:"conditions,omitzero"`
+	// The operator used to join the conditions in the group.
+	//
+	// Any of "and".
+	Operator string `json:"operator,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventStepSettingsObject5MatchConditionParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventStepSettingsObject5MatchConditionParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventStepSettingsObject5MatchConditionParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowWaitForEventStepSettingsObject5MatchConditionParam](
+		"operator", "and",
+	)
 }
 
 // The response from archiving a broadcast.

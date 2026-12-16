@@ -209,18 +209,16 @@ func (r GoalCondition) ToParam() GoalConditionParam {
 }
 
 // GoalConditionEventUnion contains all possible properties and values from
-// [GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent],
+// [WorkflowWaitForEventIntegrationSourceEvent],
 // [WorkflowWaitForEventAudienceEvent].
 //
 // Use the methods beginning with 'As' to cast the union to one of its variants.
 type GoalConditionEventUnion struct {
 	EventKey  string `json:"event_key"`
 	EventType string `json:"event_type"`
-	// This field is from variant
-	// [GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent].
+	// This field is from variant [WorkflowWaitForEventIntegrationSourceEvent].
 	IntegrationSourceKey string `json:"integration_source_key"`
-	// This field is from variant
-	// [GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent].
+	// This field is from variant [WorkflowWaitForEventIntegrationSourceEvent].
 	RecipientPath string `json:"recipient_path"`
 	// This field is from variant [WorkflowWaitForEventAudienceEvent].
 	AudienceKey string `json:"audience_key"`
@@ -234,7 +232,7 @@ type GoalConditionEventUnion struct {
 	} `json:"-"`
 }
 
-func (u GoalConditionEventUnion) AsWorkflowWaitForEventIntegrationSourceEvent() (v GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent) {
+func (u GoalConditionEventUnion) AsWorkflowWaitForEventIntegrationSourceEvent() (v WorkflowWaitForEventIntegrationSourceEvent) {
 	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
 	return
 }
@@ -248,39 +246,6 @@ func (u GoalConditionEventUnion) AsWorkflowWaitForEventAudienceEvent() (v Workfl
 func (u GoalConditionEventUnion) RawJSON() string { return u.JSON.raw }
 
 func (r *GoalConditionEventUnion) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// An integration source event to wait for.
-type GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent struct {
-	// The name of the event to wait for.
-	EventKey string `json:"event_key" api:"required"`
-	// The type of event to wait for.
-	//
-	// Any of "integration_source".
-	EventType string `json:"event_type" api:"required"`
-	// The key of the integration source that emits the event to wait for.
-	IntegrationSourceKey string `json:"integration_source_key" api:"required"`
-	// JSON path into the source event that yields the recipient user ID, for example,
-	// body.userId. For legacy sources, use the field name without prefixing body. When
-	// omitted, a default will be automatically set.
-	RecipientPath string `json:"recipient_path" api:"nullable"`
-	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
-	JSON struct {
-		EventKey             respjson.Field
-		EventType            respjson.Field
-		IntegrationSourceKey respjson.Field
-		RecipientPath        respjson.Field
-		ExtraFields          map[string]respjson.Field
-		raw                  string
-	} `json:"-"`
-}
-
-// Returns the unmodified JSON received from the API
-func (r GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent) RawJSON() string {
-	return r.JSON.raw
-}
-func (r *GoalConditionEventWorkflowWaitForEventIntegrationSourceEvent) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -309,8 +274,8 @@ func (r *GoalConditionParam) UnmarshalJSON(data []byte) error {
 //
 // Use [param.IsOmitted] to confirm if a field is set.
 type GoalConditionEventUnionParam struct {
-	OfWorkflowWaitForEventIntegrationSourceEvent *GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam `json:",omitzero,inline"`
-	OfWorkflowWaitForEventAudienceEvent          *WorkflowWaitForEventAudienceEventParam                            `json:",omitzero,inline"`
+	OfWorkflowWaitForEventIntegrationSourceEvent *WorkflowWaitForEventIntegrationSourceEventParam `json:",omitzero,inline"`
+	OfWorkflowWaitForEventAudienceEvent          *WorkflowWaitForEventAudienceEventParam          `json:",omitzero,inline"`
 	paramUnion
 }
 
@@ -372,39 +337,6 @@ func (u GoalConditionEventUnionParam) GetEventType() *string {
 		return (*string)(&vt.EventType)
 	}
 	return nil
-}
-
-// An integration source event to wait for.
-//
-// The properties EventKey, EventType, IntegrationSourceKey are required.
-type GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam struct {
-	// The name of the event to wait for.
-	EventKey string `json:"event_key" api:"required"`
-	// The type of event to wait for.
-	//
-	// Any of "integration_source".
-	EventType string `json:"event_type,omitzero" api:"required"`
-	// The key of the integration source that emits the event to wait for.
-	IntegrationSourceKey string `json:"integration_source_key" api:"required"`
-	// JSON path into the source event that yields the recipient user ID, for example,
-	// body.userId. For legacy sources, use the field name without prefixing body. When
-	// omitted, a default will be automatically set.
-	RecipientPath param.Opt[string] `json:"recipient_path,omitzero"`
-	paramObj
-}
-
-func (r GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam) MarshalJSON() (data []byte, err error) {
-	type shadow GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-func init() {
-	apijson.RegisterFieldValidator[GoalConditionEventWorkflowWaitForEventIntegrationSourceEventParam](
-		"event_type", "integration_source",
-	)
 }
 
 // A goal payload for upsert or validate.
@@ -507,6 +439,81 @@ func (r WorkflowWaitForEventAudienceEventParam) MarshalJSON() (data []byte, err 
 	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *WorkflowWaitForEventAudienceEventParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// An integration source event to wait for.
+type WorkflowWaitForEventIntegrationSourceEvent struct {
+	// The name of the event to wait for.
+	EventKey string `json:"event_key" api:"required"`
+	// The type of event to wait for.
+	//
+	// Any of "integration_source".
+	EventType WorkflowWaitForEventIntegrationSourceEventEventType `json:"event_type" api:"required"`
+	// The key of the integration source that emits the event to wait for.
+	IntegrationSourceKey string `json:"integration_source_key" api:"required"`
+	// JSON path into the source event that yields the recipient user ID, for example,
+	// body.userId. For legacy sources, use the field name without prefixing body. When
+	// omitted, a default will be automatically set.
+	RecipientPath string `json:"recipient_path" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EventKey             respjson.Field
+		EventType            respjson.Field
+		IntegrationSourceKey respjson.Field
+		RecipientPath        respjson.Field
+		ExtraFields          map[string]respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowWaitForEventIntegrationSourceEvent) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowWaitForEventIntegrationSourceEvent) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this WorkflowWaitForEventIntegrationSourceEvent to a
+// WorkflowWaitForEventIntegrationSourceEventParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// WorkflowWaitForEventIntegrationSourceEventParam.Overrides()
+func (r WorkflowWaitForEventIntegrationSourceEvent) ToParam() WorkflowWaitForEventIntegrationSourceEventParam {
+	return param.Override[WorkflowWaitForEventIntegrationSourceEventParam](json.RawMessage(r.RawJSON()))
+}
+
+// The type of event to wait for.
+type WorkflowWaitForEventIntegrationSourceEventEventType string
+
+const (
+	WorkflowWaitForEventIntegrationSourceEventEventTypeIntegrationSource WorkflowWaitForEventIntegrationSourceEventEventType = "integration_source"
+)
+
+// An integration source event to wait for.
+//
+// The properties EventKey, EventType, IntegrationSourceKey are required.
+type WorkflowWaitForEventIntegrationSourceEventParam struct {
+	// The name of the event to wait for.
+	EventKey string `json:"event_key" api:"required"`
+	// The type of event to wait for.
+	//
+	// Any of "integration_source".
+	EventType WorkflowWaitForEventIntegrationSourceEventEventType `json:"event_type,omitzero" api:"required"`
+	// The key of the integration source that emits the event to wait for.
+	IntegrationSourceKey string `json:"integration_source_key" api:"required"`
+	// JSON path into the source event that yields the recipient user ID, for example,
+	// body.userId. For legacy sources, use the field name without prefixing body. When
+	// omitted, a default will be automatically set.
+	RecipientPath param.Opt[string] `json:"recipient_path,omitzero"`
+	paramObj
+}
+
+func (r WorkflowWaitForEventIntegrationSourceEventParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowWaitForEventIntegrationSourceEventParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowWaitForEventIntegrationSourceEventParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
