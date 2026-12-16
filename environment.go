@@ -117,9 +117,10 @@ func (r *EnvironmentService) ListAutoPaging(ctx context.Context, query Environme
 
 // Deletes an environment you created (`owner` is `user`). Every API key in the
 // environment is revoked first, so any integration still using those keys stops
-// working. A deleted environment can't be restored from the API or the dashboard.
+// working. All of the environment's branches will be deleted. A deleted
+// environment and its branches can't be restored from the API or the dashboard.
 // Knock-defined environments, such as Development and Production, can't be
-// deleted. To delete a branch, use the delete branch endpoint.
+// deleted. To delete an individual branch, use the delete branch endpoint.
 func (r *EnvironmentService) Delete(ctx context.Context, environmentSlug string, opts ...option.RequestOption) (err error) {
 	opts = slices.Concat(r.Options, opts)
 	opts = append([]option.RequestOption{option.WithHeader("Accept", "*/*")}, opts...)

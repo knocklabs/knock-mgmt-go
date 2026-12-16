@@ -127,6 +127,8 @@ type AuthVerifyResponseAccountFeatures struct {
 	SSOAllowed bool `json:"sso_allowed"`
 	// Whether tenant-level preferences are supported.
 	TenantPreferencesAllowed bool `json:"tenant_preferences_allowed"`
+	// Whether translation management system integrations are available.
+	TranslationIntegrationsAllowed bool `json:"translation_integrations_allowed"`
 	// Whether multi-language translations are supported.
 	TranslationsAllowed bool `json:"translations_allowed"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -149,6 +151,7 @@ type AuthVerifyResponseAccountFeatures struct {
 		SelfServeAllowed                     respjson.Field
 		SSOAllowed                           respjson.Field
 		TenantPreferencesAllowed             respjson.Field
+		TranslationIntegrationsAllowed       respjson.Field
 		TranslationsAllowed                  respjson.Field
 		ExtraFields                          map[string]respjson.Field
 		raw                                  string

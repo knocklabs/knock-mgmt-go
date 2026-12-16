@@ -725,9 +725,11 @@ func (r *WarehouseSyncListRunsResponse) UnmarshalJSON(data []byte) error {
 type WarehouseSyncListRunsResponseEntry struct {
 	// The ID of the run.
 	ID string `json:"id" api:"required"`
-	// The status of the run.
+	// The status of the run. A run is `did_not_finish` when it never reported an end
+	// and a later run has started since. That status changes if the run ends later.
 	//
-	// Any of "running", "completed", "completed_with_errors", "failed".
+	// Any of "running", "completed", "completed_with_errors", "failed",
+	// "did_not_finish".
 	Status string `json:"status" api:"required"`
 	// When the run ended.
 	EndedAt time.Time `json:"ended_at" api:"nullable" format:"date-time"`
