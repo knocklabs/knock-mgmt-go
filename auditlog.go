@@ -98,7 +98,7 @@ type AuditLogListResponse struct {
 	RequestID string `json:"request_id" api:"required"`
 	// Where the action originated.
 	//
-	// Any of "dashboard", "mapi", "agent".
+	// Any of "dashboard", "mapi", "agent", "integration".
 	RequestSource AuditLogListResponseRequestSource `json:"request_source" api:"required"`
 	// The resource the action changed. `type` and `identifier` follow the commit
 	// resource for promotable resources, including `reusable_request`. `identifier` is
@@ -181,9 +181,10 @@ func (r *AuditLogListResponseLocation) UnmarshalJSON(data []byte) error {
 type AuditLogListResponseRequestSource string
 
 const (
-	AuditLogListResponseRequestSourceDashboard AuditLogListResponseRequestSource = "dashboard"
-	AuditLogListResponseRequestSourceMapi      AuditLogListResponseRequestSource = "mapi"
-	AuditLogListResponseRequestSourceAgent     AuditLogListResponseRequestSource = "agent"
+	AuditLogListResponseRequestSourceDashboard   AuditLogListResponseRequestSource = "dashboard"
+	AuditLogListResponseRequestSourceMapi        AuditLogListResponseRequestSource = "mapi"
+	AuditLogListResponseRequestSourceAgent       AuditLogListResponseRequestSource = "agent"
+	AuditLogListResponseRequestSourceIntegration AuditLogListResponseRequestSource = "integration"
 )
 
 // The resource the action changed. `type` and `identifier` follow the commit
