@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.19.0](https://github.com/knocklabs/knock-mgmt-go/compare/v0.18.0...v0.19.0) (2026-12-18)
+
+
+### Features
+
+* add audience update steps and reusable step links to workflows and broadcasts (v0.1.1854) ([29fb667](https://github.com/knocklabs/knock-mgmt-go/commit/29fb667b58f7d484c223ab7b466429e24bae7023))
+* Broadcast workflows can now include data, object, tenant, user, and wait-for-event steps (v0.1.1850) ([b870cd1](https://github.com/knocklabs/knock-mgmt-go/commit/b870cd185b0c2fb80cfa6c362ee42efb7c01ff6d))
+* check translation integration access and list sync runs with did_not_finish status (v0.1.1852) ([67c3f1d](https://github.com/knocklabs/knock-mgmt-go/commit/67c3f1d9ad3c094389d6fa862ad86ec065acb916))
+
+
+### Bug Fixes
+
+* audit log listing can filter entries by integration request source (v0.1.1853) ([759cb8b](https://github.com/knocklabs/knock-mgmt-go/commit/759cb8b529e8ab16e4ad174540bb71165a92add3))
+
 ## [0.18.0](https://github.com/knocklabs/knock-mgmt-go/compare/v0.17.0...v0.18.0) (2026-12-09)
 
 
