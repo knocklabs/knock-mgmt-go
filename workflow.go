@@ -2139,13 +2139,16 @@ func (r *WorkflowEmailStepParam) UnmarshalJSON(data []byte) error {
 }
 
 // A fetch function step. Retrieves data from an external source and merges it into
-// the workflow's `data` scope for use in later steps. Read more in the
+// the workflow's `data` scope for use in later steps. A fetch step can define its
+// own request in `settings`, or link to a reusable request with
+// `reusable_step_key`. Read more in the
 // [docs](https://docs.knock.app/designing-workflows/fetch-function).
 type WorkflowFetchStep struct {
 	// The reference key of the workflow step. Must be unique per workflow.
 	Ref string `json:"ref" api:"required"`
-	// A request template for a fetch function step.
-	Settings RequestTemplate `json:"settings" api:"required"`
+	// The HTTP request a fetch step or reusable request runs. A fetch step linked to a
+	// reusable request takes its request from the reusable request.
+	Settings ReusableRequestSettings `json:"settings" api:"required"`
 	// The type of the workflow step.
 	//
 	// Any of "http_fetch".
@@ -2157,16 +2160,23 @@ type WorkflowFetchStep struct {
 	Description string `json:"description" api:"nullable"`
 	// A name for the workflow step.
 	Name string `json:"name" api:"nullable"`
+	// The key of a reusable request in this environment for the step to link to. A
+	// linked step runs the reusable request's published request, so on write
+	// `settings.method` is still required but only `settings.data_input_values_str` is
+	// saved. On read, `settings` holds the reusable request's request. Omit for a
+	// fetch step that defines its own request.
+	ReusableStepKey string `json:"reusable_step_key" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Ref         respjson.Field
-		Settings    respjson.Field
-		Type        respjson.Field
-		Conditions  respjson.Field
-		Description respjson.Field
-		Name        respjson.Field
-		ExtraFields map[string]respjson.Field
-		raw         string
+		Ref             respjson.Field
+		Settings        respjson.Field
+		Type            respjson.Field
+		Conditions      respjson.Field
+		Description     respjson.Field
+		Name            respjson.Field
+		ReusableStepKey respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
 	} `json:"-"`
 }
 
@@ -2193,15 +2203,18 @@ const (
 )
 
 // A fetch function step. Retrieves data from an external source and merges it into
-// the workflow's `data` scope for use in later steps. Read more in the
+// the workflow's `data` scope for use in later steps. A fetch step can define its
+// own request in `settings`, or link to a reusable request with
+// `reusable_step_key`. Read more in the
 // [docs](https://docs.knock.app/designing-workflows/fetch-function).
 //
 // The properties Ref, Settings, Type are required.
 type WorkflowFetchStepParam struct {
 	// The reference key of the workflow step. Must be unique per workflow.
 	Ref string `json:"ref" api:"required"`
-	// A request template for a fetch function step.
-	Settings RequestTemplateParam `json:"settings,omitzero" api:"required"`
+	// The HTTP request a fetch step or reusable request runs. A fetch step linked to a
+	// reusable request takes its request from the reusable request.
+	Settings ReusableRequestSettingsParam `json:"settings,omitzero" api:"required"`
 	// The type of the workflow step.
 	//
 	// Any of "http_fetch".
@@ -2211,6 +2224,12 @@ type WorkflowFetchStepParam struct {
 	Description param.Opt[string] `json:"description,omitzero"`
 	// A name for the workflow step.
 	Name param.Opt[string] `json:"name,omitzero"`
+	// The key of a reusable request in this environment for the step to link to. A
+	// linked step runs the reusable request's published request, so on write
+	// `settings.method` is still required but only `settings.data_input_values_str` is
+	// saved. On read, `settings` holds the reusable request's request. Omit for a
+	// fetch step that defines its own request.
+	ReusableStepKey param.Opt[string] `json:"reusable_step_key,omitzero"`
 	// A group of conditions to be evaluated.
 	Conditions ConditionGroupUnionParam `json:"conditions,omitzero"`
 	paramObj
@@ -2994,7 +3013,8 @@ func (r *WorkflowSMSStepParam) UnmarshalJSON(data []byte) error {
 // [WorkflowWebhookStep], [WorkflowInAppFeedStep], [WorkflowInAppGuideStep],
 // [WorkflowChatStep], [WorkflowSMSStep], [WorkflowPushStep], [WorkflowEmailStep],
 // [WorkflowAIAgentStep], [WorkflowDelayStep], [WorkflowWaitForEventStep],
-// [WorkflowBatchStep], [WorkflowFetchStep], [WorkflowUpdateDataStep],
+// [WorkflowBatchStep], [WorkflowFetchStep],
+// [WorkflowStepWorkflowUpdateAudienceStep], [WorkflowUpdateDataStep],
 // [WorkflowUpdateObjectStep], [WorkflowUpdateTenantStep],
 // [WorkflowUpdateUserStep], [WorkflowThrottleStep], [WorkflowBranchStep],
 // [WorkflowRandomCohortStep], [WorkflowTriggerWorkflowStep].
@@ -3021,11 +3041,14 @@ type WorkflowStepUnion struct {
 	GuideKey string `json:"guide_key"`
 	// This field is a union of [WorkflowAIAgentStepSettings],
 	// [WorkflowDelayStepSettings], [WorkflowWaitForEventStepSettingsUnion],
-	// [WorkflowBatchStepSettings], [RequestTemplate],
+	// [WorkflowBatchStepSettings], [ReusableRequestSettings],
+	// [WorkflowStepWorkflowUpdateAudienceStepSettings],
 	// [WorkflowUpdateDataStepSettings], [WorkflowUpdateObjectStepSettings],
 	// [WorkflowUpdateTenantStepSettings], [WorkflowUpdateUserStepSettings],
 	// [WorkflowThrottleStepSettings], [WorkflowTriggerWorkflowStepSettings]
 	Settings WorkflowStepUnionSettings `json:"settings"`
+	// This field is from variant [WorkflowFetchStep].
+	ReusableStepKey string `json:"reusable_step_key"`
 	// This field is from variant [WorkflowBranchStep].
 	Branches []WorkflowBranchStepBranch `json:"branches"`
 	// This field is from variant [WorkflowRandomCohortStep].
@@ -3046,6 +3069,7 @@ type WorkflowStepUnion struct {
 		ChannelOverrides respjson.Field
 		GuideKey         respjson.Field
 		Settings         respjson.Field
+		ReusableStepKey  respjson.Field
 		Branches         respjson.Field
 		CohortBranches   respjson.Field
 		CohortKey        respjson.Field
@@ -3109,6 +3133,11 @@ func (u WorkflowStepUnion) AsWorkflowBatchStep() (v WorkflowBatchStep) {
 }
 
 func (u WorkflowStepUnion) AsWorkflowFetchStep() (v WorkflowFetchStep) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WorkflowStepUnion) AsWorkflowUpdateAudienceStep() (v WorkflowStepWorkflowUpdateAudienceStep) {
 	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
 	return
 }
@@ -3371,20 +3400,32 @@ type WorkflowStepUnionSettings struct {
 	BatchWindowExtensionLimit Duration `json:"batch_window_extension_limit"`
 	// This field is from variant [WorkflowBatchStepSettings].
 	BatchWindowType string `json:"batch_window_type"`
-	// This field is from variant [RequestTemplate].
-	Method RequestTemplateMethod `json:"method"`
-	// This field is from variant [RequestTemplate].
-	URL string `json:"url"`
-	// This field is from variant [RequestTemplate].
+	// This field is from variant [ReusableRequestSettings].
+	Method ReusableRequestSettingsMethod `json:"method"`
+	// This field is from variant [ReusableRequestSettings].
 	Body string `json:"body"`
-	// This field is from variant [RequestTemplate].
-	Headers RequestTemplateHeadersUnion `json:"headers"`
-	// This field is from variant [RequestTemplate].
-	QueryParams      RequestTemplateQueryParamsUnion `json:"query_params"`
-	Data             string                          `json:"data"`
-	RecipientGid     string                          `json:"recipient_gid"`
-	UpdateProperties string                          `json:"update_properties"`
-	RecipientMode    string                          `json:"recipient_mode"`
+	// This field is from variant [ReusableRequestSettings].
+	DataInputSchema map[string]any `json:"data_input_schema"`
+	// This field is from variant [ReusableRequestSettings].
+	DataInputValuesStr string `json:"data_input_values_str"`
+	// This field is from variant [ReusableRequestSettings].
+	Headers ReusableRequestSettingsHeadersUnion `json:"headers"`
+	// This field is from variant [ReusableRequestSettings].
+	QueryParams ReusableRequestSettingsQueryParamsUnion `json:"query_params"`
+	// This field is from variant [ReusableRequestSettings].
+	ResponsePath string `json:"response_path"`
+	// This field is from variant [ReusableRequestSettings].
+	SigningKey string `json:"signing_key"`
+	// This field is from variant [ReusableRequestSettings].
+	URL string `json:"url"`
+	// This field is from variant [WorkflowStepWorkflowUpdateAudienceStepSettings].
+	Action string `json:"action"`
+	// This field is from variant [WorkflowStepWorkflowUpdateAudienceStepSettings].
+	AudienceKey      string `json:"audience_key"`
+	Data             string `json:"data"`
+	RecipientGid     string `json:"recipient_gid"`
+	UpdateProperties string `json:"update_properties"`
+	RecipientMode    string `json:"recipient_mode"`
 	// This field is from variant [WorkflowThrottleStepSettings].
 	ThrottleKey string `json:"throttle_key"`
 	// This field is from variant [WorkflowThrottleStepSettings].
@@ -3429,10 +3470,16 @@ type WorkflowStepUnionSettings struct {
 		BatchWindowExtensionLimit respjson.Field
 		BatchWindowType           respjson.Field
 		Method                    respjson.Field
-		URL                       respjson.Field
 		Body                      respjson.Field
+		DataInputSchema           respjson.Field
+		DataInputValuesStr        respjson.Field
 		Headers                   respjson.Field
 		QueryParams               respjson.Field
+		ResponsePath              respjson.Field
+		SigningKey                respjson.Field
+		URL                       respjson.Field
+		Action                    respjson.Field
+		AudienceKey               respjson.Field
 		Data                      respjson.Field
 		RecipientGid              respjson.Field
 		UpdateProperties          respjson.Field
@@ -3540,6 +3587,68 @@ func (r WorkflowStepUnion) ToParam() WorkflowStepUnionParam {
 	return param.Override[WorkflowStepUnionParam](json.RawMessage(r.RawJSON()))
 }
 
+// An update audience function step. Adds the workflow recipient to a static
+// audience, or removes them from one.
+type WorkflowStepWorkflowUpdateAudienceStep struct {
+	// The reference key of the workflow step. Must be unique per workflow.
+	Ref string `json:"ref" api:"required"`
+	// The settings for the update audience step.
+	Settings WorkflowStepWorkflowUpdateAudienceStepSettings `json:"settings" api:"required"`
+	// The type of the workflow step.
+	//
+	// Any of "update_audience".
+	Type string `json:"type" api:"required"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnion `json:"conditions" api:"nullable"`
+	// An arbitrary string attached to a workflow step. Useful for adding notes about
+	// the workflow for internal purposes.
+	Description string `json:"description" api:"nullable"`
+	// A name for the workflow step.
+	Name string `json:"name" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Ref         respjson.Field
+		Settings    respjson.Field
+		Type        respjson.Field
+		Conditions  respjson.Field
+		Description respjson.Field
+		Name        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowStepWorkflowUpdateAudienceStep) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowStepWorkflowUpdateAudienceStep) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The settings for the update audience step.
+type WorkflowStepWorkflowUpdateAudienceStepSettings struct {
+	// Whether to add the recipient to the audience (`add_to`) or remove them from it
+	// (`remove_from`). Omitted or null on a draft step.
+	//
+	// Any of "add_to", "remove_from".
+	Action string `json:"action" api:"nullable"`
+	// The key of the static audience to update. Omitted or null on a draft step that
+	// has no audience yet.
+	AudienceKey string `json:"audience_key" api:"nullable"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Action      respjson.Field
+		AudienceKey respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowStepWorkflowUpdateAudienceStepSettings) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowStepWorkflowUpdateAudienceStepSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 func WorkflowStepParamOfWorkflowWebhookStep(ref string, template WebhookTemplateParam, type_ WorkflowWebhookStepType) WorkflowStepUnionParam {
 	var variant WorkflowWebhookStepParam
 	variant.Ref = ref
@@ -3641,12 +3750,20 @@ func WorkflowStepParamOfWorkflowBatchStep(ref string, settings WorkflowBatchStep
 	return WorkflowStepUnionParam{OfWorkflowBatchStep: &variant}
 }
 
-func WorkflowStepParamOfWorkflowFetchStep(ref string, settings RequestTemplateParam, type_ WorkflowFetchStepType) WorkflowStepUnionParam {
+func WorkflowStepParamOfWorkflowFetchStep(ref string, settings ReusableRequestSettingsParam, type_ WorkflowFetchStepType) WorkflowStepUnionParam {
 	var variant WorkflowFetchStepParam
 	variant.Ref = ref
 	variant.Settings = settings
 	variant.Type = type_
 	return WorkflowStepUnionParam{OfWorkflowFetchStep: &variant}
+}
+
+func WorkflowStepParamOfWorkflowUpdateAudienceStep(ref string, settings WorkflowStepWorkflowUpdateAudienceStepSettingsParam, type_ string) WorkflowStepUnionParam {
+	var variant WorkflowStepWorkflowUpdateAudienceStepParam
+	variant.Ref = ref
+	variant.Settings = settings
+	variant.Type = type_
+	return WorkflowStepUnionParam{OfWorkflowUpdateAudienceStep: &variant}
 }
 
 func WorkflowStepParamOfWorkflowUpdateDataStep(ref string, settings WorkflowUpdateDataStepSettingsParam, type_ WorkflowUpdateDataStepType) WorkflowStepUnionParam {
@@ -3717,26 +3834,27 @@ func WorkflowStepParamOfWorkflowTriggerWorkflowStep(ref string, settings Workflo
 //
 // Use [param.IsOmitted] to confirm if a field is set.
 type WorkflowStepUnionParam struct {
-	OfWorkflowWebhookStep         *WorkflowWebhookStepParam         `json:",omitzero,inline"`
-	OfWorkflowInAppFeedStep       *WorkflowInAppFeedStepParam       `json:",omitzero,inline"`
-	OfWorkflowInAppGuideStep      *WorkflowInAppGuideStepParam      `json:",omitzero,inline"`
-	OfWorkflowChatStep            *WorkflowChatStepParam            `json:",omitzero,inline"`
-	OfWorkflowSMSStep             *WorkflowSMSStepParam             `json:",omitzero,inline"`
-	OfWorkflowPushStep            *WorkflowPushStepParam            `json:",omitzero,inline"`
-	OfWorkflowEmailStep           *WorkflowEmailStepParam           `json:",omitzero,inline"`
-	OfWorkflowAIAgentStep         *WorkflowAIAgentStepParam         `json:",omitzero,inline"`
-	OfWorkflowDelayStep           *WorkflowDelayStepParam           `json:",omitzero,inline"`
-	OfWorkflowWaitForEventStep    *WorkflowWaitForEventStepParam    `json:",omitzero,inline"`
-	OfWorkflowBatchStep           *WorkflowBatchStepParam           `json:",omitzero,inline"`
-	OfWorkflowFetchStep           *WorkflowFetchStepParam           `json:",omitzero,inline"`
-	OfWorkflowUpdateDataStep      *WorkflowUpdateDataStepParam      `json:",omitzero,inline"`
-	OfWorkflowUpdateObjectStep    *WorkflowUpdateObjectStepParam    `json:",omitzero,inline"`
-	OfWorkflowUpdateTenantStep    *WorkflowUpdateTenantStepParam    `json:",omitzero,inline"`
-	OfWorkflowUpdateUserStep      *WorkflowUpdateUserStepParam      `json:",omitzero,inline"`
-	OfWorkflowThrottleStep        *WorkflowThrottleStepParam        `json:",omitzero,inline"`
-	OfWorkflowBranchStep          *WorkflowBranchStepParam          `json:",omitzero,inline"`
-	OfWorkflowRandomCohortStep    *WorkflowRandomCohortStepParam    `json:",omitzero,inline"`
-	OfWorkflowTriggerWorkflowStep *WorkflowTriggerWorkflowStepParam `json:",omitzero,inline"`
+	OfWorkflowWebhookStep         *WorkflowWebhookStepParam                    `json:",omitzero,inline"`
+	OfWorkflowInAppFeedStep       *WorkflowInAppFeedStepParam                  `json:",omitzero,inline"`
+	OfWorkflowInAppGuideStep      *WorkflowInAppGuideStepParam                 `json:",omitzero,inline"`
+	OfWorkflowChatStep            *WorkflowChatStepParam                       `json:",omitzero,inline"`
+	OfWorkflowSMSStep             *WorkflowSMSStepParam                        `json:",omitzero,inline"`
+	OfWorkflowPushStep            *WorkflowPushStepParam                       `json:",omitzero,inline"`
+	OfWorkflowEmailStep           *WorkflowEmailStepParam                      `json:",omitzero,inline"`
+	OfWorkflowAIAgentStep         *WorkflowAIAgentStepParam                    `json:",omitzero,inline"`
+	OfWorkflowDelayStep           *WorkflowDelayStepParam                      `json:",omitzero,inline"`
+	OfWorkflowWaitForEventStep    *WorkflowWaitForEventStepParam               `json:",omitzero,inline"`
+	OfWorkflowBatchStep           *WorkflowBatchStepParam                      `json:",omitzero,inline"`
+	OfWorkflowFetchStep           *WorkflowFetchStepParam                      `json:",omitzero,inline"`
+	OfWorkflowUpdateAudienceStep  *WorkflowStepWorkflowUpdateAudienceStepParam `json:",omitzero,inline"`
+	OfWorkflowUpdateDataStep      *WorkflowUpdateDataStepParam                 `json:",omitzero,inline"`
+	OfWorkflowUpdateObjectStep    *WorkflowUpdateObjectStepParam               `json:",omitzero,inline"`
+	OfWorkflowUpdateTenantStep    *WorkflowUpdateTenantStepParam               `json:",omitzero,inline"`
+	OfWorkflowUpdateUserStep      *WorkflowUpdateUserStepParam                 `json:",omitzero,inline"`
+	OfWorkflowThrottleStep        *WorkflowThrottleStepParam                   `json:",omitzero,inline"`
+	OfWorkflowBranchStep          *WorkflowBranchStepParam                     `json:",omitzero,inline"`
+	OfWorkflowRandomCohortStep    *WorkflowRandomCohortStepParam               `json:",omitzero,inline"`
+	OfWorkflowTriggerWorkflowStep *WorkflowTriggerWorkflowStepParam            `json:",omitzero,inline"`
 	paramUnion
 }
 
@@ -3753,6 +3871,7 @@ func (u WorkflowStepUnionParam) MarshalJSON() ([]byte, error) {
 		u.OfWorkflowWaitForEventStep,
 		u.OfWorkflowBatchStep,
 		u.OfWorkflowFetchStep,
+		u.OfWorkflowUpdateAudienceStep,
 		u.OfWorkflowUpdateDataStep,
 		u.OfWorkflowUpdateObjectStep,
 		u.OfWorkflowUpdateTenantStep,
@@ -3791,6 +3910,8 @@ func (u *WorkflowStepUnionParam) asAny() any {
 		return u.OfWorkflowBatchStep
 	} else if !param.IsOmitted(u.OfWorkflowFetchStep) {
 		return u.OfWorkflowFetchStep
+	} else if !param.IsOmitted(u.OfWorkflowUpdateAudienceStep) {
+		return u.OfWorkflowUpdateAudienceStep
 	} else if !param.IsOmitted(u.OfWorkflowUpdateDataStep) {
 		return u.OfWorkflowUpdateDataStep
 	} else if !param.IsOmitted(u.OfWorkflowUpdateObjectStep) {
@@ -3815,6 +3936,14 @@ func (u *WorkflowStepUnionParam) asAny() any {
 func (u WorkflowStepUnionParam) GetGuideKey() *string {
 	if vt := u.OfWorkflowInAppGuideStep; vt != nil && vt.GuideKey.Valid() {
 		return &vt.GuideKey.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowStepUnionParam) GetReusableStepKey() *string {
+	if vt := u.OfWorkflowFetchStep; vt != nil && vt.ReusableStepKey.Valid() {
+		return &vt.ReusableStepKey.Value
 	}
 	return nil
 }
@@ -3869,6 +3998,8 @@ func (u WorkflowStepUnionParam) GetRef() *string {
 		return (*string)(&vt.Ref)
 	} else if vt := u.OfWorkflowFetchStep; vt != nil {
 		return (*string)(&vt.Ref)
+	} else if vt := u.OfWorkflowUpdateAudienceStep; vt != nil {
+		return (*string)(&vt.Ref)
 	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
 		return (*string)(&vt.Ref)
 	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
@@ -3914,6 +4045,8 @@ func (u WorkflowStepUnionParam) GetType() *string {
 	} else if vt := u.OfWorkflowBatchStep; vt != nil {
 		return (*string)(&vt.Type)
 	} else if vt := u.OfWorkflowFetchStep; vt != nil {
+		return (*string)(&vt.Type)
+	} else if vt := u.OfWorkflowUpdateAudienceStep; vt != nil {
 		return (*string)(&vt.Type)
 	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
 		return (*string)(&vt.Type)
@@ -4021,6 +4154,8 @@ func (u WorkflowStepUnionParam) GetDescription() *string {
 		return &vt.Description.Value
 	} else if vt := u.OfWorkflowFetchStep; vt != nil && vt.Description.Valid() {
 		return &vt.Description.Value
+	} else if vt := u.OfWorkflowUpdateAudienceStep; vt != nil && vt.Description.Valid() {
+		return &vt.Description.Value
 	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil && vt.Description.Valid() {
 		return &vt.Description.Value
 	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil && vt.Description.Valid() {
@@ -4066,6 +4201,8 @@ func (u WorkflowStepUnionParam) GetName() *string {
 	} else if vt := u.OfWorkflowBatchStep; vt != nil && vt.Name.Valid() {
 		return &vt.Name.Value
 	} else if vt := u.OfWorkflowFetchStep; vt != nil && vt.Name.Valid() {
+		return &vt.Name.Value
+	} else if vt := u.OfWorkflowUpdateAudienceStep; vt != nil && vt.Name.Valid() {
 		return &vt.Name.Value
 	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil && vt.Name.Valid() {
 		return &vt.Name.Value
@@ -4386,6 +4523,8 @@ func (u WorkflowStepUnionParam) GetConditions() *ConditionGroupUnionParam {
 		return &vt.Conditions
 	} else if vt := u.OfWorkflowFetchStep; vt != nil {
 		return &vt.Conditions
+	} else if vt := u.OfWorkflowUpdateAudienceStep; vt != nil {
+		return &vt.Conditions
 	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
 		return &vt.Conditions
 	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
@@ -4586,6 +4725,8 @@ func (u WorkflowStepUnionParam) GetSettings() (res workflowStepUnionParamSetting
 		res.any = &vt.Settings
 	} else if vt := u.OfWorkflowFetchStep; vt != nil {
 		res.any = &vt.Settings
+	} else if vt := u.OfWorkflowUpdateAudienceStep; vt != nil {
+		res.any = &vt.Settings
 	} else if vt := u.OfWorkflowUpdateDataStep; vt != nil {
 		res.any = &vt.Settings
 	} else if vt := u.OfWorkflowUpdateObjectStep; vt != nil {
@@ -4609,7 +4750,8 @@ func (u WorkflowStepUnionParam) GetSettings() (res workflowStepUnionParamSetting
 // [*WorkflowWaitForEventStepSettingsObject3Param],
 // [*WorkflowWaitForEventStepSettingsObject4Param],
 // [*WorkflowWaitForEventStepSettingsObject5Param],
-// [*WorkflowBatchStepSettingsParam], [*RequestTemplateParam],
+// [*WorkflowBatchStepSettingsParam], [*ReusableRequestSettingsParam],
+// [*WorkflowStepWorkflowUpdateAudienceStepSettingsParam],
 // [*WorkflowUpdateDataStepSettingsParam],
 // [*WorkflowUpdateObjectStepSettingsParam],
 // [*WorkflowUpdateTenantStepSettingsParam],
@@ -4628,7 +4770,8 @@ type workflowStepUnionParamSettings struct{ any }
 //	case *knockmapi.WorkflowWaitForEventStepSettingsObject4Param:
 //	case *knockmapi.WorkflowWaitForEventStepSettingsObject5Param:
 //	case *knockmapi.WorkflowBatchStepSettingsParam:
-//	case *knockmapi.RequestTemplateParam:
+//	case *knockmapi.ReusableRequestSettingsParam:
+//	case *knockmapi.WorkflowStepWorkflowUpdateAudienceStepSettingsParam:
 //	case *knockmapi.WorkflowUpdateDataStepSettingsParam:
 //	case *knockmapi.WorkflowUpdateObjectStepSettingsParam:
 //	case *knockmapi.WorkflowUpdateTenantStepSettingsParam:
@@ -4805,17 +4948,8 @@ func (u workflowStepUnionParamSettings) GetBatchWindowType() *string {
 // Returns a pointer to the underlying variant's property, if present.
 func (u workflowStepUnionParamSettings) GetMethod() *string {
 	switch vt := u.any.(type) {
-	case *RequestTemplateParam:
+	case *ReusableRequestSettingsParam:
 		return (*string)(&vt.Method)
-	}
-	return nil
-}
-
-// Returns a pointer to the underlying variant's property, if present.
-func (u workflowStepUnionParamSettings) GetURL() *string {
-	switch vt := u.any.(type) {
-	case *RequestTemplateParam:
-		return &vt.URL
 	}
 	return nil
 }
@@ -4823,26 +4957,89 @@ func (u workflowStepUnionParamSettings) GetURL() *string {
 // Returns a pointer to the underlying variant's property, if present.
 func (u workflowStepUnionParamSettings) GetBody() *string {
 	switch vt := u.any.(type) {
-	case *RequestTemplateParam:
+	case *ReusableRequestSettingsParam:
 		return paramutil.AddrIfPresent(vt.Body)
 	}
 	return nil
 }
 
 // Returns a pointer to the underlying variant's property, if present.
-func (u workflowStepUnionParamSettings) GetHeaders() *RequestTemplateHeadersUnionParam {
+func (u workflowStepUnionParamSettings) GetDataInputSchema() map[string]any {
 	switch vt := u.any.(type) {
-	case *RequestTemplateParam:
+	case *ReusableRequestSettingsParam:
+		return vt.DataInputSchema
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetDataInputValuesStr() *string {
+	switch vt := u.any.(type) {
+	case *ReusableRequestSettingsParam:
+		return paramutil.AddrIfPresent(vt.DataInputValuesStr)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetHeaders() *ReusableRequestSettingsHeadersUnionParam {
+	switch vt := u.any.(type) {
+	case *ReusableRequestSettingsParam:
 		return &vt.Headers
 	}
 	return nil
 }
 
 // Returns a pointer to the underlying variant's property, if present.
-func (u workflowStepUnionParamSettings) GetQueryParams() *RequestTemplateQueryParamsUnionParam {
+func (u workflowStepUnionParamSettings) GetQueryParams() *ReusableRequestSettingsQueryParamsUnionParam {
 	switch vt := u.any.(type) {
-	case *RequestTemplateParam:
+	case *ReusableRequestSettingsParam:
 		return &vt.QueryParams
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetResponsePath() *string {
+	switch vt := u.any.(type) {
+	case *ReusableRequestSettingsParam:
+		return paramutil.AddrIfPresent(vt.ResponsePath)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetSigningKey() *string {
+	switch vt := u.any.(type) {
+	case *ReusableRequestSettingsParam:
+		return paramutil.AddrIfPresent(vt.SigningKey)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetURL() *string {
+	switch vt := u.any.(type) {
+	case *ReusableRequestSettingsParam:
+		return paramutil.AddrIfPresent(vt.URL)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetAction() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowStepWorkflowUpdateAudienceStepSettingsParam:
+		return &vt.Action
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamSettings) GetAudienceKey() *string {
+	switch vt := u.any.(type) {
+	case *WorkflowStepWorkflowUpdateAudienceStepSettingsParam:
+		return paramutil.AddrIfPresent(vt.AudienceKey)
 	}
 	return nil
 }
@@ -5157,6 +5354,70 @@ type workflowStepUnionParamSettingsMatchConditions struct{ any }
 //	    fmt.Errorf("not present")
 //	}
 func (u workflowStepUnionParamSettingsMatchConditions) AsAny() any { return u.any }
+
+// An update audience function step. Adds the workflow recipient to a static
+// audience, or removes them from one.
+//
+// The properties Ref, Settings, Type are required.
+type WorkflowStepWorkflowUpdateAudienceStepParam struct {
+	// The reference key of the workflow step. Must be unique per workflow.
+	Ref string `json:"ref" api:"required"`
+	// The settings for the update audience step.
+	Settings WorkflowStepWorkflowUpdateAudienceStepSettingsParam `json:"settings,omitzero" api:"required"`
+	// The type of the workflow step.
+	//
+	// Any of "update_audience".
+	Type string `json:"type,omitzero" api:"required"`
+	// An arbitrary string attached to a workflow step. Useful for adding notes about
+	// the workflow for internal purposes.
+	Description param.Opt[string] `json:"description,omitzero"`
+	// A name for the workflow step.
+	Name param.Opt[string] `json:"name,omitzero"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnionParam `json:"conditions,omitzero"`
+	paramObj
+}
+
+func (r WorkflowStepWorkflowUpdateAudienceStepParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowStepWorkflowUpdateAudienceStepParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowStepWorkflowUpdateAudienceStepParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowStepWorkflowUpdateAudienceStepParam](
+		"type", "update_audience",
+	)
+}
+
+// The settings for the update audience step.
+type WorkflowStepWorkflowUpdateAudienceStepSettingsParam struct {
+	// The key of the static audience to update. Omitted or null on a draft step that
+	// has no audience yet.
+	AudienceKey param.Opt[string] `json:"audience_key,omitzero"`
+	// Whether to add the recipient to the audience (`add_to`) or remove them from it
+	// (`remove_from`). Omitted or null on a draft step.
+	//
+	// Any of "add_to", "remove_from".
+	Action string `json:"action,omitzero"`
+	paramObj
+}
+
+func (r WorkflowStepWorkflowUpdateAudienceStepSettingsParam) MarshalJSON() (data []byte, err error) {
+	type shadow WorkflowStepWorkflowUpdateAudienceStepSettingsParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WorkflowStepWorkflowUpdateAudienceStepSettingsParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowStepWorkflowUpdateAudienceStepSettingsParam](
+		"action", "add_to", "remove_from",
+	)
+}
 
 // A throttle function step. Read more in the
 // [docs](https://docs.knock.app/designing-workflows/throttle-function).

@@ -202,7 +202,7 @@ type AuditLogListResponseResource struct {
 	// "permission_group", "preference_category", "preference_center",
 	// "preference_center_domain", "reusable_request", "service_token", "signing_key",
 	// "source", "subscription", "tag", "translation", "user", "variable", "view",
-	// "webhook", "workflow", "unknown".
+	// "warehouse", "webhook", "workflow", "unknown".
 	Type string `json:"type" api:"required"`
 	// The public handle for the resource, such as a key, slug, email, or
 	// `locale/namespace` for a translation.
@@ -352,6 +352,7 @@ const (
 	AuditLogListParamsResourceTypeStringUser                   AuditLogListParamsResourceTypeString = "user"
 	AuditLogListParamsResourceTypeStringVariable               AuditLogListParamsResourceTypeString = "variable"
 	AuditLogListParamsResourceTypeStringView                   AuditLogListParamsResourceTypeString = "view"
+	AuditLogListParamsResourceTypeStringWarehouse              AuditLogListParamsResourceTypeString = "warehouse"
 	AuditLogListParamsResourceTypeStringWebhook                AuditLogListParamsResourceTypeString = "webhook"
 	AuditLogListParamsResourceTypeStringWorkflow               AuditLogListParamsResourceTypeString = "workflow"
 )

@@ -1944,15 +1944,6 @@ func (r *RequestTemplate) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// ToParam converts this RequestTemplate to a RequestTemplateParam.
-//
-// Warning: the fields of the param type will not be present. ToParam should only
-// be used at the last possible moment before sending a request. Test for this with
-// RequestTemplateParam.Overrides()
-func (r RequestTemplate) ToParam() RequestTemplateParam {
-	return param.Override[RequestTemplateParam](json.RawMessage(r.RawJSON()))
-}
-
 // The HTTP method of the request.
 type RequestTemplateMethod string
 
@@ -2078,119 +2069,6 @@ func (r RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItem) RawJSON()
 	return r.JSON.raw
 }
 func (r *RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItem) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// A request template for a fetch function step.
-//
-// The properties Method, URL are required.
-type RequestTemplateParam struct {
-	// The HTTP method of the request.
-	//
-	// Any of "get", "post", "put", "delete", "patch".
-	Method RequestTemplateMethod `json:"method,omitzero" api:"required"`
-	// The URL of the request.
-	URL string `json:"url" api:"required"`
-	// The body of the request. Only used for POST or PUT requests.
-	Body param.Opt[string] `json:"body,omitzero"`
-	// The headers of the request. Can be a template string or a list of key-value
-	// pairs.
-	Headers RequestTemplateHeadersUnionParam `json:"headers,omitzero"`
-	// The query params of the request. Can be a template string or a list of key-value
-	// pairs.
-	QueryParams RequestTemplateQueryParamsUnionParam `json:"query_params,omitzero"`
-	paramObj
-}
-
-func (r RequestTemplateParam) MarshalJSON() (data []byte, err error) {
-	type shadow RequestTemplateParam
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *RequestTemplateParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// Only one field can be non-zero.
-//
-// Use [param.IsOmitted] to confirm if a field is set.
-type RequestTemplateHeadersUnionParam struct {
-	OfString                      param.Opt[string]                                            `json:",omitzero,inline"`
-	OfRequestTemplateHeadersArray []RequestTemplateHeadersRequestTemplateHeadersArrayItemParam `json:",omitzero,inline"`
-	paramUnion
-}
-
-func (u RequestTemplateHeadersUnionParam) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfString, u.OfRequestTemplateHeadersArray)
-}
-func (u *RequestTemplateHeadersUnionParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, u)
-}
-
-func (u *RequestTemplateHeadersUnionParam) asAny() any {
-	if !param.IsOmitted(u.OfString) {
-		return &u.OfString.Value
-	} else if !param.IsOmitted(u.OfRequestTemplateHeadersArray) {
-		return &u.OfRequestTemplateHeadersArray
-	}
-	return nil
-}
-
-// The properties Key, Value are required.
-type RequestTemplateHeadersRequestTemplateHeadersArrayItemParam struct {
-	// The key of the header.
-	Key string `json:"key" api:"required"`
-	// The value of the header.
-	Value string `json:"value" api:"required"`
-	paramObj
-}
-
-func (r RequestTemplateHeadersRequestTemplateHeadersArrayItemParam) MarshalJSON() (data []byte, err error) {
-	type shadow RequestTemplateHeadersRequestTemplateHeadersArrayItemParam
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *RequestTemplateHeadersRequestTemplateHeadersArrayItemParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, r)
-}
-
-// Only one field can be non-zero.
-//
-// Use [param.IsOmitted] to confirm if a field is set.
-type RequestTemplateQueryParamsUnionParam struct {
-	OfString                     param.Opt[string]                                                    `json:",omitzero,inline"`
-	OfRequestTemplateQuerysArray []RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItemParam `json:",omitzero,inline"`
-	paramUnion
-}
-
-func (u RequestTemplateQueryParamsUnionParam) MarshalJSON() ([]byte, error) {
-	return param.MarshalUnion(u, u.OfString, u.OfRequestTemplateQuerysArray)
-}
-func (u *RequestTemplateQueryParamsUnionParam) UnmarshalJSON(data []byte) error {
-	return apijson.UnmarshalRoot(data, u)
-}
-
-func (u *RequestTemplateQueryParamsUnionParam) asAny() any {
-	if !param.IsOmitted(u.OfString) {
-		return &u.OfString.Value
-	} else if !param.IsOmitted(u.OfRequestTemplateQuerysArray) {
-		return &u.OfRequestTemplateQuerysArray
-	}
-	return nil
-}
-
-// The properties Key, Value are required.
-type RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItemParam struct {
-	// The key of the query param.
-	Key string `json:"key" api:"required"`
-	// The value of the query param.
-	Value string `json:"value" api:"required"`
-	paramObj
-}
-
-func (r RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItemParam) MarshalJSON() (data []byte, err error) {
-	type shadow RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItemParam
-	return param.MarshalObject(r, (*shadow)(&r))
-}
-func (r *RequestTemplateQueryParamsRequestTemplateQueryParamsArrayItemParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 

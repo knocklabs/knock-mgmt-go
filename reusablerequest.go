@@ -168,7 +168,8 @@ type ReusableRequest struct {
 	// The unique key for the reusable request. Must be 3 to 255 characters and match
 	// ^[a-z0-9_-]+$.
 	Key string `json:"key" api:"required"`
-	// The HTTP request a reusable request runs.
+	// The HTTP request a fetch step or reusable request runs. A fetch step linked to a
+	// reusable request takes its request from the reusable request.
 	Settings ReusableRequestSettings `json:"settings" api:"required"`
 	// The reusable request type. Only http_fetch is supported.
 	//
@@ -219,7 +220,8 @@ const (
 //
 // The properties Settings, Type are required.
 type ReusableRequestRequestParam struct {
-	// The HTTP request a reusable request runs.
+	// The HTTP request a fetch step or reusable request runs. A fetch step linked to a
+	// reusable request takes its request from the reusable request.
 	Settings ReusableRequestSettingsParam `json:"settings,omitzero" api:"required"`
 	// The reusable request type. Only http_fetch is supported.
 	//
@@ -249,7 +251,8 @@ const (
 	ReusableRequestRequestTypeHTTPFetch ReusableRequestRequestType = "http_fetch"
 )
 
-// The HTTP request a reusable request runs.
+// The HTTP request a fetch step or reusable request runs. A fetch step linked to a
+// reusable request takes its request from the reusable request.
 type ReusableRequestSettings struct {
 	// The HTTP method of the request.
 	//
@@ -437,7 +440,8 @@ func (r *ReusableRequestSettingsQueryParamsRequestTemplateQueryParamsArrayItem) 
 	return apijson.UnmarshalRoot(data, r)
 }
 
-// The HTTP request a reusable request runs.
+// The HTTP request a fetch step or reusable request runs. A fetch step linked to a
+// reusable request takes its request from the reusable request.
 //
 // The property Method is required.
 type ReusableRequestSettingsParam struct {
