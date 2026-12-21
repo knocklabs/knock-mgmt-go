@@ -193,17 +193,26 @@ type Guide struct {
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
 	// A list of activation url patterns that describe when the guide should be shown.
 	ActivationURLPatterns []GuideActivationURLPattern `json:"activation_url_patterns"`
-	// The timestamp of when the guide was archived.
-	ArchivedAt time.Time `json:"archived_at" api:"nullable" format:"date-time"`
+	// A list of rules on the current URL's pathname that describe when the guide
+	// should be shown. Can't be combined with `activation_url_patterns`.
+	ActivationURLRules []GuideActivationURLRule `json:"activation_url_rules"`
+	// The time the guide is scheduled to become active, set by activating the guide
+	// with a `from` time. (read-only).
+	ActiveFrom time.Time `json:"active_from" api:"nullable" format:"date-time"`
+	// The time the guide is scheduled to become inactive, set by activating the guide
+	// with an `until` time. (read-only).
+	ActiveUntil time.Time `json:"active_until" api:"nullable" format:"date-time"`
 	// The key of the channel in which the guide exists.
 	ChannelKey string `json:"channel_key"`
-	// The timestamp of when the guide was deleted.
-	DeletedAt time.Time `json:"deleted_at" api:"nullable" format:"date-time"`
 	// An arbitrary string attached to a guide object. Useful for adding notes about
 	// the guide for internal purposes. Maximum of 280 characters allowed.
 	Description string `json:"description" api:"nullable"`
 	// A group of conditions to be evaluated.
 	GuideAudienceConditions ConditionGroupUnion `json:"guide_audience_conditions" api:"nullable"`
+	// Whether engagement with the guide (seen, interacted, archived) is tracked per
+	// tenant rather than once per user. Only available when per-tenant guide scoping
+	// is enabled for the account.
+	ScopedPerTenant bool `json:"scoped_per_tenant"`
 	// The semver of the guide.
 	Semver string `json:"semver"`
 	// A list of guide step objects in the guide.
@@ -214,6 +223,9 @@ type Guide struct {
 	// The key of the target audience for the guide. When not set, will default to
 	// targeting all users.
 	TargetAudienceKey string `json:"target_audience_key" api:"nullable"`
+	// Whether a user must be a member of the target audience within the current tenant
+	// to see the guide. Only returned when `target_audience_key` is set.
+	TargetAudienceStrictTenancy bool `json:"target_audience_strict_tenancy"`
 	// A group of conditions to be evaluated.
 	TargetPropertyConditions ConditionGroupUnion `json:"target_property_conditions" api:"nullable"`
 	// The type of the guide. This is derived from the message type of the guide steps.
@@ -222,28 +234,31 @@ type Guide struct {
 	Valid bool `json:"valid"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Active                   respjson.Field
-		CreatedAt                respjson.Field
-		Environment              respjson.Field
-		Key                      respjson.Field
-		Name                     respjson.Field
-		Sha                      respjson.Field
-		UpdatedAt                respjson.Field
-		ActivationURLPatterns    respjson.Field
-		ArchivedAt               respjson.Field
-		ChannelKey               respjson.Field
-		DeletedAt                respjson.Field
-		Description              respjson.Field
-		GuideAudienceConditions  respjson.Field
-		Semver                   respjson.Field
-		Steps                    respjson.Field
-		Tags                     respjson.Field
-		TargetAudienceKey        respjson.Field
-		TargetPropertyConditions respjson.Field
-		Type                     respjson.Field
-		Valid                    respjson.Field
-		ExtraFields              map[string]respjson.Field
-		raw                      string
+		Active                      respjson.Field
+		CreatedAt                   respjson.Field
+		Environment                 respjson.Field
+		Key                         respjson.Field
+		Name                        respjson.Field
+		Sha                         respjson.Field
+		UpdatedAt                   respjson.Field
+		ActivationURLPatterns       respjson.Field
+		ActivationURLRules          respjson.Field
+		ActiveFrom                  respjson.Field
+		ActiveUntil                 respjson.Field
+		ChannelKey                  respjson.Field
+		Description                 respjson.Field
+		GuideAudienceConditions     respjson.Field
+		ScopedPerTenant             respjson.Field
+		Semver                      respjson.Field
+		Steps                       respjson.Field
+		Tags                        respjson.Field
+		TargetAudienceKey           respjson.Field
+		TargetAudienceStrictTenancy respjson.Field
+		TargetPropertyConditions    respjson.Field
+		Type                        respjson.Field
+		Valid                       respjson.Field
+		ExtraFields                 map[string]respjson.Field
+		raw                         string
 	} `json:"-"`
 }
 
@@ -324,6 +339,102 @@ func (r *GuideActivationURLPatternParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// A rule that allows or blocks a guide based on the pathname of the user's current
+// URL.
+type GuideActivationURLRule struct {
+	// The value to compare the URL part with.
+	Argument string `json:"argument" api:"required"`
+	// Whether to allow or block the guide when the rule matches.
+	//
+	// Any of "allow", "block".
+	Directive GuideActivationURLRuleDirective `json:"directive" api:"required"`
+	// How to compare the URL part with the argument.
+	//
+	// Any of "equal_to", "contains".
+	Operator GuideActivationURLRuleOperator `json:"operator" api:"required"`
+	// The part of the URL to match against.
+	//
+	// Any of "pathname".
+	Variable GuideActivationURLRuleVariable `json:"variable" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Argument    respjson.Field
+		Directive   respjson.Field
+		Operator    respjson.Field
+		Variable    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r GuideActivationURLRule) RawJSON() string { return r.JSON.raw }
+func (r *GuideActivationURLRule) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// ToParam converts this GuideActivationURLRule to a GuideActivationURLRuleParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// GuideActivationURLRuleParam.Overrides()
+func (r GuideActivationURLRule) ToParam() GuideActivationURLRuleParam {
+	return param.Override[GuideActivationURLRuleParam](json.RawMessage(r.RawJSON()))
+}
+
+// Whether to allow or block the guide when the rule matches.
+type GuideActivationURLRuleDirective string
+
+const (
+	GuideActivationURLRuleDirectiveAllow GuideActivationURLRuleDirective = "allow"
+	GuideActivationURLRuleDirectiveBlock GuideActivationURLRuleDirective = "block"
+)
+
+// How to compare the URL part with the argument.
+type GuideActivationURLRuleOperator string
+
+const (
+	GuideActivationURLRuleOperatorEqualTo  GuideActivationURLRuleOperator = "equal_to"
+	GuideActivationURLRuleOperatorContains GuideActivationURLRuleOperator = "contains"
+)
+
+// The part of the URL to match against.
+type GuideActivationURLRuleVariable string
+
+const (
+	GuideActivationURLRuleVariablePathname GuideActivationURLRuleVariable = "pathname"
+)
+
+// A rule that allows or blocks a guide based on the pathname of the user's current
+// URL.
+//
+// The properties Argument, Directive, Operator, Variable are required.
+type GuideActivationURLRuleParam struct {
+	// The value to compare the URL part with.
+	Argument string `json:"argument" api:"required"`
+	// Whether to allow or block the guide when the rule matches.
+	//
+	// Any of "allow", "block".
+	Directive GuideActivationURLRuleDirective `json:"directive,omitzero" api:"required"`
+	// How to compare the URL part with the argument.
+	//
+	// Any of "equal_to", "contains".
+	Operator GuideActivationURLRuleOperator `json:"operator,omitzero" api:"required"`
+	// The part of the URL to match against.
+	//
+	// Any of "pathname".
+	Variable GuideActivationURLRuleVariable `json:"variable,omitzero" api:"required"`
+	paramObj
+}
+
+func (r GuideActivationURLRuleParam) MarshalJSON() (data []byte, err error) {
+	type shadow GuideActivationURLRuleParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *GuideActivationURLRuleParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // A request to create or update a guide.
 //
 // The properties ChannelKey, Name, Steps are required.
@@ -334,18 +445,24 @@ type GuideRequestParam struct {
 	Name string `json:"name" api:"required"`
 	// A list of guide step objects in the guide.
 	Steps []GuideStepParam `json:"steps,omitzero" api:"required"`
-	// The timestamp of when the guide was archived.
-	ArchivedAt param.Opt[time.Time] `json:"archived_at,omitzero" format:"date-time"`
-	// The timestamp of when the guide was deleted.
-	DeletedAt param.Opt[time.Time] `json:"deleted_at,omitzero" format:"date-time"`
 	// An arbitrary string attached to a guide object. Useful for adding notes about
 	// the guide for internal purposes. Maximum of 280 characters allowed.
 	Description param.Opt[string] `json:"description,omitzero"`
 	// The key of the target audience for the guide. When not set, will default to
 	// targeting all users.
 	TargetAudienceKey param.Opt[string] `json:"target_audience_key,omitzero"`
+	// Whether engagement with the guide (seen, interacted, archived) is tracked per
+	// tenant rather than once per user. Only available when per-tenant guide scoping
+	// is enabled for the account.
+	ScopedPerTenant param.Opt[bool] `json:"scoped_per_tenant,omitzero"`
+	// Whether a user must be a member of the target audience within the current tenant
+	// to see the guide. Only returned when `target_audience_key` is set.
+	TargetAudienceStrictTenancy param.Opt[bool] `json:"target_audience_strict_tenancy,omitzero"`
 	// A list of activation url patterns that describe when the guide should be shown.
 	ActivationURLPatterns []GuideActivationURLPatternParam `json:"activation_url_patterns,omitzero"`
+	// A list of rules on the current URL's pathname that describe when the guide
+	// should be shown. Can't be combined with `activation_url_patterns`.
+	ActivationURLRules []GuideActivationURLRuleParam `json:"activation_url_rules,omitzero"`
 	// A group of conditions to be evaluated.
 	GuideAudienceConditions ConditionGroupUnionParam `json:"guide_audience_conditions,omitzero"`
 	// Use tags to organize resources internally within your account. For example, by
@@ -375,6 +492,9 @@ type GuideStep struct {
 	SchemaSemver string `json:"schema_semver" api:"required"`
 	// The key of the template schema variant to use.
 	SchemaVariantKey string `json:"schema_variant_key" api:"required"`
+	// A JSON Schema for the step's `values`, built from its message type variant. Only
+	// returned when the request sets `include_json_schema=true`.
+	JsonSchema map[string]any `json:"json_schema"`
 	// A name for the step.
 	Name string `json:"name"`
 	// A map of values that make up the step's content. Each value must conform to its
@@ -386,6 +506,7 @@ type GuideStep struct {
 		SchemaKey        respjson.Field
 		SchemaSemver     respjson.Field
 		SchemaVariantKey respjson.Field
+		JsonSchema       respjson.Field
 		Name             respjson.Field
 		Values           respjson.Field
 		ExtraFields      map[string]respjson.Field
@@ -423,6 +544,9 @@ type GuideStepParam struct {
 	SchemaVariantKey string `json:"schema_variant_key" api:"required"`
 	// A name for the step.
 	Name param.Opt[string] `json:"name,omitzero"`
+	// A JSON Schema for the step's `values`, built from its message type variant. Only
+	// returned when the request sets `include_json_schema=true`.
+	JsonSchema map[string]any `json:"json_schema,omitzero"`
 	// A map of values that make up the step's content. Each value must conform to its
 	// respective template schema field settings.
 	Values map[string]any `json:"values,omitzero"`
@@ -562,6 +686,9 @@ type GuideGetParams struct {
 	// Whether to hide uncommitted changes. When true, only committed changes will be
 	// returned. When false, both committed and uncommitted changes will be returned.
 	HideUncommittedChanges param.Opt[bool] `query:"hide_uncommitted_changes,omitzero" json:"-"`
+	// Whether to include a `json_schema` for each step's `values`, built from its
+	// message type variant.
+	IncludeJsonSchema param.Opt[bool] `query:"include_json_schema,omitzero" json:"-"`
 	paramObj
 }
 
@@ -589,6 +716,9 @@ type GuideListParams struct {
 	// Whether to hide uncommitted changes. When true, only committed changes will be
 	// returned. When false, both committed and uncommitted changes will be returned.
 	HideUncommittedChanges param.Opt[bool] `query:"hide_uncommitted_changes,omitzero" json:"-"`
+	// Whether to include a `json_schema` for each step's `values`, built from its
+	// message type variant.
+	IncludeJsonSchema param.Opt[bool] `query:"include_json_schema,omitzero" json:"-"`
 	// The number of entries to fetch per-page.
 	Limit param.Opt[int64] `query:"limit,omitzero" json:"-"`
 	paramObj

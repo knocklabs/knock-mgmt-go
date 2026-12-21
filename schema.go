@@ -4,6 +4,7 @@ package knockmapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/knocklabs/knock-mgmt-go/internal/apijson"
 	"github.com/knocklabs/knock-mgmt-go/internal/apiquery"
-	shimjson "github.com/knocklabs/knock-mgmt-go/internal/encoding/json"
 	"github.com/knocklabs/knock-mgmt-go/internal/requestconfig"
 	"github.com/knocklabs/knock-mgmt-go/option"
 	"github.com/knocklabs/knock-mgmt-go/packages/param"
@@ -161,7 +161,77 @@ func (r *ItemSchemaProperty) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-type SchemaGetResponse = any
+// ToParam converts this ItemSchemaProperty to a ItemSchemaPropertyParam.
+//
+// Warning: the fields of the param type will not be present. ToParam should only
+// be used at the last possible moment before sending a request. Test for this with
+// ItemSchemaPropertyParam.Overrides()
+func (r ItemSchemaProperty) ToParam() ItemSchemaPropertyParam {
+	return param.Override[ItemSchemaPropertyParam](json.RawMessage(r.RawJSON()))
+}
+
+// A property definition within an item schema.
+//
+// The property Key is required.
+type ItemSchemaPropertyParam struct {
+	// The property key.
+	Key string `json:"key" api:"required"`
+	// The description of the property.
+	Description param.Opt[string] `json:"description,omitzero"`
+	// The referenced item type when the property stores an item reference.
+	ItemType param.Opt[string] `json:"item_type,omitzero"`
+	// The property preview text.
+	PreviewText param.Opt[string] `json:"preview_text,omitzero"`
+	// The primitive or referenced item type for the property.
+	Type param.Opt[string] `json:"type,omitzero"`
+	// Whether the property is visible in the schema management UI.
+	Visible param.Opt[bool] `json:"visible,omitzero"`
+	paramObj
+}
+
+func (r ItemSchemaPropertyParam) MarshalJSON() (data []byte, err error) {
+	type shadow ItemSchemaPropertyParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ItemSchemaPropertyParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The item schema properties to change. Properties that aren't listed are left
+// unchanged.
+//
+// The property Properties is required.
+type ItemSchemaRequestParam struct {
+	// The properties to add or update, matched by `key`.
+	Properties []ItemSchemaPropertyParam `json:"properties,omitzero" api:"required"`
+	paramObj
+}
+
+func (r ItemSchemaRequestParam) MarshalJSON() (data []byte, err error) {
+	type shadow ItemSchemaRequestParam
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *ItemSchemaRequestParam) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the ItemSchema response under the `schema` key.
+type SchemaGetResponse struct {
+	// A managed schema configuration for users, tenants, or objects.
+	Schema ItemSchema `json:"schema" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Schema      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r SchemaGetResponse) RawJSON() string { return r.JSON.raw }
+func (r *SchemaGetResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
 
 // A paginated list of ItemSchema. Contains a list of entries and page information.
 type SchemaListResponse struct {
@@ -184,9 +254,44 @@ func (r *SchemaListResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
-type SchemaUpsertResponse = any
+// Wraps the ItemSchema response under the `schema` key.
+type SchemaUpsertResponse struct {
+	// A managed schema configuration for users, tenants, or objects.
+	Schema ItemSchema `json:"schema" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Schema      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
 
-type SchemaValidateResponse = any
+// Returns the unmodified JSON received from the API
+func (r SchemaUpsertResponse) RawJSON() string { return r.JSON.raw }
+func (r *SchemaUpsertResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The result of validating an item schema change without saving it.
+type SchemaValidateResponse struct {
+	// The permissions the token needs to apply the change.
+	RequiredPermissions []string `json:"required_permissions" api:"required"`
+	// Whether the change is valid.
+	Valid bool `json:"valid" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		RequiredPermissions respjson.Field
+		Valid               respjson.Field
+		ExtraFields         map[string]respjson.Field
+		raw                 string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r SchemaValidateResponse) RawJSON() string { return r.JSON.raw }
+func (r *SchemaValidateResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
 
 type SchemaGetParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
@@ -229,6 +334,9 @@ func (r SchemaListParams) URLQuery() (v url.Values, err error) {
 }
 
 type SchemaUpsertParams struct {
+	// The item schema properties to change. Properties that aren't listed are left
+	// unchanged.
+	Schema ItemSchemaRequestParam `json:"schema,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
 	// resolved from Development after the account default is injected. When
 	// `environment` is supplied, it must be `"development"`.
@@ -237,12 +345,12 @@ type SchemaUpsertParams struct {
 	Collection param.Opt[string] `query:"collection,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
-	Body        any
 	paramObj
 }
 
 func (r SchemaUpsertParams) MarshalJSON() (data []byte, err error) {
-	return shimjson.Marshal(r.Body)
+	type shadow SchemaUpsertParams
+	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *SchemaUpsertParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
@@ -257,6 +365,9 @@ func (r SchemaUpsertParams) URLQuery() (v url.Values, err error) {
 }
 
 type SchemaValidateParams struct {
+	// The item schema properties to change. Properties that aren't listed are left
+	// unchanged.
+	Schema ItemSchemaRequestParam `json:"schema,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
 	// resolved from Development after the account default is injected. When
 	// `environment` is supplied, it must be `"development"`.
@@ -265,12 +376,12 @@ type SchemaValidateParams struct {
 	Collection param.Opt[string] `query:"collection,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
-	Body        any
 	paramObj
 }
 
 func (r SchemaValidateParams) MarshalJSON() (data []byte, err error) {
-	return shimjson.Marshal(r.Body)
+	type shadow SchemaValidateParams
+	return param.MarshalObject(r, (*shadow)(&r))
 }
 func (r *SchemaValidateParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)

@@ -283,15 +283,23 @@ type BroadcastStepUnion struct {
 	ChannelKey      string                     `json:"channel_key"`
 	ChannelType     string                     `json:"channel_type"`
 	// This field is from variant [WorkflowWebhookStep].
-	Conditions  ConditionGroupUnion `json:"conditions"`
-	Description string              `json:"description"`
-	Name        string              `json:"name"`
-	SendWindows []SendWindow        `json:"send_windows"`
+	Conditions ConditionGroupUnion `json:"conditions"`
+	// This field is from variant [WorkflowWebhookStep].
+	DataInputValuesStr string       `json:"data_input_values_str"`
+	Description        string       `json:"description"`
+	Name               string       `json:"name"`
+	SendWindows        []SendWindow `json:"send_windows"`
 	// This field is a union of [InAppFeedChannelSettings], [ChatChannelSettings],
 	// [SMSChannelSettings], [PushChannelSettings], [EmailChannelSettings]
 	ChannelOverrides BroadcastStepUnionChannelOverrides `json:"channel_overrides"`
 	// This field is from variant [WorkflowInAppGuideStep].
 	GuideKey string `json:"guide_key"`
+	// This field is from variant [WorkflowChatStep].
+	ReplyToConversationID string `json:"reply_to_conversation_id"`
+	// This field is from variant [WorkflowChatStep].
+	ReplyToMessageID string `json:"reply_to_message_id"`
+	// This field is from variant [WorkflowChatStep].
+	ReplyToStepRef string `json:"reply_to_step_ref"`
 	// This field is from variant [WorkflowBranchStep].
 	Branches []WorkflowBranchStepBranch `json:"branches"`
 	// This field is a union of [WorkflowDelayStepSettings],
@@ -304,23 +312,27 @@ type BroadcastStepUnion struct {
 	// This field is from variant [WorkflowRandomCohortStep].
 	CohortKey string `json:"cohort_key"`
 	JSON      struct {
-		Ref              respjson.Field
-		Template         respjson.Field
-		Type             respjson.Field
-		ChannelGroupKey  respjson.Field
-		ChannelKey       respjson.Field
-		ChannelType      respjson.Field
-		Conditions       respjson.Field
-		Description      respjson.Field
-		Name             respjson.Field
-		SendWindows      respjson.Field
-		ChannelOverrides respjson.Field
-		GuideKey         respjson.Field
-		Branches         respjson.Field
-		Settings         respjson.Field
-		CohortBranches   respjson.Field
-		CohortKey        respjson.Field
-		raw              string
+		Ref                   respjson.Field
+		Template              respjson.Field
+		Type                  respjson.Field
+		ChannelGroupKey       respjson.Field
+		ChannelKey            respjson.Field
+		ChannelType           respjson.Field
+		Conditions            respjson.Field
+		DataInputValuesStr    respjson.Field
+		Description           respjson.Field
+		Name                  respjson.Field
+		SendWindows           respjson.Field
+		ChannelOverrides      respjson.Field
+		GuideKey              respjson.Field
+		ReplyToConversationID respjson.Field
+		ReplyToMessageID      respjson.Field
+		ReplyToStepRef        respjson.Field
+		Branches              respjson.Field
+		Settings              respjson.Field
+		CohortBranches        respjson.Field
+		CohortKey             respjson.Field
+		raw                   string
 	} `json:"-"`
 }
 
@@ -430,12 +442,12 @@ type BroadcastStepUnionTemplate struct {
 	ActionURL string `json:"action_url"`
 	// This field is from variant [ChatTemplate].
 	JsonBody string `json:"json_body"`
+	// This field is a union of [ChatTemplateSettings], [SMSTemplateSettings],
+	// [PushTemplateSettings], [EmailTemplateSettings]
+	Settings BroadcastStepUnionTemplateSettings `json:"settings"`
 	// This field is from variant [ChatTemplate].
 	Summary  string `json:"summary"`
 	TextBody string `json:"text_body"`
-	// This field is a union of [SMSTemplateSettings], [PushTemplateSettings],
-	// [EmailTemplateSettings]
-	Settings BroadcastStepUnionTemplateSettings `json:"settings"`
 	// This field is from variant [PushTemplate].
 	Title string `json:"title"`
 	// This field is from variant [EmailTemplate].
@@ -444,6 +456,8 @@ type BroadcastStepUnionTemplate struct {
 	HTMLBody string `json:"html_body"`
 	// This field is from variant [EmailTemplate].
 	IsMjml bool `json:"is_mjml"`
+	// This field is from variant [EmailTemplate].
+	PreviewText string `json:"preview_text"`
 	// This field is from variant [EmailTemplate].
 	VisualBlocks []EmailTemplateVisualBlockUnion `json:"visual_blocks"`
 	JSON         struct {
@@ -456,13 +470,14 @@ type BroadcastStepUnionTemplate struct {
 		ActionButtons respjson.Field
 		ActionURL     respjson.Field
 		JsonBody      respjson.Field
+		Settings      respjson.Field
 		Summary       respjson.Field
 		TextBody      respjson.Field
-		Settings      respjson.Field
 		Title         respjson.Field
 		Subject       respjson.Field
 		HTMLBody      respjson.Field
 		IsMjml        respjson.Field
+		PreviewText   respjson.Field
 		VisualBlocks  respjson.Field
 		raw           string
 	} `json:"-"`
@@ -479,7 +494,9 @@ func (r *BroadcastStepUnionTemplate) UnmarshalJSON(data []byte) error {
 // For type safety it is recommended to directly use a variant of the
 // [BroadcastStepUnion].
 type BroadcastStepUnionTemplateSettings struct {
-	PayloadOverrides string `json:"payload_overrides"`
+	// This field is from variant [ChatTemplateSettings].
+	RecipientConnection string `json:"recipient_connection"`
+	PayloadOverrides    string `json:"payload_overrides"`
 	// This field is from variant [SMSTemplateSettings].
 	ToNumber string `json:"to_number"`
 	// This field is from variant [PushTemplateSettings].
@@ -491,13 +508,14 @@ type BroadcastStepUnionTemplateSettings struct {
 	// This field is from variant [EmailTemplateSettings].
 	PreContent string `json:"pre_content"`
 	JSON       struct {
-		PayloadOverrides respjson.Field
-		ToNumber         respjson.Field
-		DeliveryType     respjson.Field
-		AttachmentKey    respjson.Field
-		LayoutKey        respjson.Field
-		PreContent       respjson.Field
-		raw              string
+		RecipientConnection respjson.Field
+		PayloadOverrides    respjson.Field
+		ToNumber            respjson.Field
+		DeliveryType        respjson.Field
+		AttachmentKey       respjson.Field
+		LayoutKey           respjson.Field
+		PreContent          respjson.Field
+		raw                 string
 	} `json:"-"`
 }
 
@@ -516,7 +534,8 @@ type BroadcastStepUnionChannelOverrides struct {
 	// This field is from variant [ChatChannelSettings].
 	EmailBasedUserIDResolution bool `json:"email_based_user_id_resolution"`
 	// This field is from variant [ChatChannelSettings].
-	LinkTrackingUsesShortLinks bool `json:"link_tracking_uses_short_links"`
+	LinkTrackingUsesShortLinks bool   `json:"link_tracking_uses_short_links"`
+	JsonOverrides              string `json:"json_overrides"`
 	// This field is from variant [PushChannelSettings].
 	TokenDeregistration bool `json:"token_deregistration"`
 	// This field is from variant [EmailChannelSettings].
@@ -524,11 +543,11 @@ type BroadcastStepUnionChannelOverrides struct {
 	// This field is from variant [EmailChannelSettings].
 	CcAddress string `json:"cc_address"`
 	// This field is from variant [EmailChannelSettings].
+	CssInliningEnabled bool `json:"css_inlining_enabled"`
+	// This field is from variant [EmailChannelSettings].
 	FromAddress string `json:"from_address"`
 	// This field is from variant [EmailChannelSettings].
 	FromName string `json:"from_name"`
-	// This field is from variant [EmailChannelSettings].
-	JsonOverrides string `json:"json_overrides"`
 	// This field is from variant [EmailChannelSettings].
 	OpenTracking bool `json:"open_tracking"`
 	// This field is from variant [EmailChannelSettings].
@@ -539,12 +558,13 @@ type BroadcastStepUnionChannelOverrides struct {
 		LinkTracking               respjson.Field
 		EmailBasedUserIDResolution respjson.Field
 		LinkTrackingUsesShortLinks respjson.Field
+		JsonOverrides              respjson.Field
 		TokenDeregistration        respjson.Field
 		BccAddress                 respjson.Field
 		CcAddress                  respjson.Field
+		CssInliningEnabled         respjson.Field
 		FromAddress                respjson.Field
 		FromName                   respjson.Field
-		JsonOverrides              respjson.Field
 		OpenTracking               respjson.Field
 		ReplyToAddress             respjson.Field
 		ToAddress                  respjson.Field
@@ -829,9 +849,41 @@ func (u *BroadcastRequestStepUnionParam) asAny() any {
 }
 
 // Returns a pointer to the underlying variant's property, if present.
+func (u BroadcastRequestStepUnionParam) GetDataInputValuesStr() *string {
+	if vt := u.OfWorkflowWebhookStep; vt != nil && vt.DataInputValuesStr.Valid() {
+		return &vt.DataInputValuesStr.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
 func (u BroadcastRequestStepUnionParam) GetGuideKey() *string {
 	if vt := u.OfWorkflowInAppGuideStep; vt != nil && vt.GuideKey.Valid() {
 		return &vt.GuideKey.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u BroadcastRequestStepUnionParam) GetReplyToConversationID() *string {
+	if vt := u.OfWorkflowChatStep; vt != nil && vt.ReplyToConversationID.Valid() {
+		return &vt.ReplyToConversationID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u BroadcastRequestStepUnionParam) GetReplyToMessageID() *string {
+	if vt := u.OfWorkflowChatStep; vt != nil && vt.ReplyToMessageID.Valid() {
+		return &vt.ReplyToMessageID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u BroadcastRequestStepUnionParam) GetReplyToStepRef() *string {
+	if vt := u.OfWorkflowChatStep; vt != nil && vt.ReplyToStepRef.Valid() {
+		return &vt.ReplyToStepRef.Value
 	}
 	return nil
 }
@@ -1188,7 +1240,7 @@ func (u broadcastRequestStepUnionParamTemplate) GetSummary() *string {
 func (u broadcastRequestStepUnionParamTemplate) GetTitle() *string {
 	switch vt := u.any.(type) {
 	case *PushTemplateParam:
-		return &vt.Title
+		return paramutil.AddrIfPresent(vt.Title)
 	}
 	return nil
 }
@@ -1221,6 +1273,15 @@ func (u broadcastRequestStepUnionParamTemplate) GetIsMjml() *bool {
 }
 
 // Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamTemplate) GetPreviewText() *string {
+	switch vt := u.any.(type) {
+	case *EmailTemplateParam:
+		return paramutil.AddrIfPresent(vt.PreviewText)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
 func (u broadcastRequestStepUnionParamTemplate) GetVisualBlocks() []EmailTemplateVisualBlockUnionParam {
 	switch vt := u.any.(type) {
 	case *EmailTemplateParam:
@@ -1235,7 +1296,7 @@ func (u broadcastRequestStepUnionParamTemplate) GetMarkdownBody() *string {
 	case *InAppFeedTemplateParam:
 		return (*string)(&vt.MarkdownBody)
 	case *ChatTemplateParam:
-		return (*string)(&vt.MarkdownBody)
+		return paramutil.AddrIfPresent(vt.MarkdownBody)
 	}
 	return nil
 }
@@ -1258,6 +1319,8 @@ func (u broadcastRequestStepUnionParamTemplate) GetTextBody() *string {
 // Or use AsAny() to get the underlying value
 func (u broadcastRequestStepUnionParamTemplate) GetSettings() (res broadcastRequestStepUnionParamTemplateSettings) {
 	switch vt := u.any.(type) {
+	case *ChatTemplateParam:
+		res.any = &vt.Settings
 	case *SMSTemplateParam:
 		res.any = &vt.Settings
 	case *PushTemplateParam:
@@ -1268,13 +1331,15 @@ func (u broadcastRequestStepUnionParamTemplate) GetSettings() (res broadcastRequ
 	return res
 }
 
-// Can have the runtime types [*SMSTemplateSettingsParam],
-// [*PushTemplateSettingsParam], [*EmailTemplateSettingsParam]
+// Can have the runtime types [*ChatTemplateSettingsParam],
+// [*SMSTemplateSettingsParam], [*PushTemplateSettingsParam],
+// [*EmailTemplateSettingsParam]
 type broadcastRequestStepUnionParamTemplateSettings struct{ any }
 
 // Use the following switch statement to get the type of the union:
 //
 //	switch u.AsAny().(type) {
+//	case *knockmapi.ChatTemplateSettingsParam:
 //	case *knockmapi.SMSTemplateSettingsParam:
 //	case *knockmapi.PushTemplateSettingsParam:
 //	case *knockmapi.EmailTemplateSettingsParam:
@@ -1282,6 +1347,15 @@ type broadcastRequestStepUnionParamTemplateSettings struct{ any }
 //	    fmt.Errorf("not present")
 //	}
 func (u broadcastRequestStepUnionParamTemplateSettings) AsAny() any { return u.any }
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamTemplateSettings) GetRecipientConnection() *string {
+	switch vt := u.any.(type) {
+	case *ChatTemplateSettingsParam:
+		return paramutil.AddrIfPresent(vt.RecipientConnection)
+	}
+	return nil
+}
 
 // Returns a pointer to the underlying variant's property, if present.
 func (u broadcastRequestStepUnionParamTemplateSettings) GetToNumber() *string {
@@ -1473,6 +1547,15 @@ func (u broadcastRequestStepUnionParamChannelOverrides) GetCcAddress() *string {
 }
 
 // Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamChannelOverrides) GetCssInliningEnabled() *bool {
+	switch vt := u.any.(type) {
+	case *EmailChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.CssInliningEnabled)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
 func (u broadcastRequestStepUnionParamChannelOverrides) GetFromAddress() *string {
 	switch vt := u.any.(type) {
 	case *EmailChannelSettingsParam:
@@ -1486,15 +1569,6 @@ func (u broadcastRequestStepUnionParamChannelOverrides) GetFromName() *string {
 	switch vt := u.any.(type) {
 	case *EmailChannelSettingsParam:
 		return paramutil.AddrIfPresent(vt.FromName)
-	}
-	return nil
-}
-
-// Returns a pointer to the underlying variant's property, if present.
-func (u broadcastRequestStepUnionParamChannelOverrides) GetJsonOverrides() *string {
-	switch vt := u.any.(type) {
-	case *EmailChannelSettingsParam:
-		return paramutil.AddrIfPresent(vt.JsonOverrides)
 	}
 	return nil
 }
@@ -1537,6 +1611,19 @@ func (u broadcastRequestStepUnionParamChannelOverrides) GetLinkTracking() *bool 
 		return paramutil.AddrIfPresent(vt.LinkTracking)
 	case *EmailChannelSettingsParam:
 		return paramutil.AddrIfPresent(vt.LinkTracking)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u broadcastRequestStepUnionParamChannelOverrides) GetJsonOverrides() *string {
+	switch vt := u.any.(type) {
+	case *SMSChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.JsonOverrides)
+	case *PushChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.JsonOverrides)
+	case *EmailChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.JsonOverrides)
 	}
 	return nil
 }
@@ -1665,6 +1752,8 @@ func (u broadcastRequestStepUnionParamSettings) GetUpdateProperties() *string {
 // Returns a pointer to the underlying variant's property, if present.
 func (u broadcastRequestStepUnionParamSettings) GetRecipientMode() *string {
 	switch vt := u.any.(type) {
+	case *WorkflowUpdateObjectStepSettingsParam:
+		return (*string)(&vt.RecipientMode)
 	case *WorkflowUpdateTenantStepSettingsParam:
 		return (*string)(&vt.RecipientMode)
 	case *WorkflowUpdateUserStepSettingsParam:

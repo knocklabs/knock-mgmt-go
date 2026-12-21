@@ -601,6 +601,9 @@ type GoalGetParams struct {
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// Whether to hide uncommitted changes. When true, only committed changes will be
+	// returned. When false, both committed and uncommitted changes will be returned.
+	HideUncommittedChanges param.Opt[bool] `query:"hide_uncommitted_changes,omitzero" json:"-"`
 	paramObj
 }
 
@@ -625,6 +628,9 @@ type GoalListParams struct {
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// Whether to hide uncommitted changes. When true, only committed changes will be
+	// returned. When false, both committed and uncommitted changes will be returned.
+	HideUncommittedChanges param.Opt[bool] `query:"hide_uncommitted_changes,omitzero" json:"-"`
 	// The number of entries to fetch per-page.
 	Limit param.Opt[int64] `query:"limit,omitzero" json:"-"`
 	paramObj

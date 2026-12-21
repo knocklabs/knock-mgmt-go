@@ -11,6 +11,7 @@ import (
 	"github.com/knocklabs/knock-mgmt-go"
 	"github.com/knocklabs/knock-mgmt-go/internal/testutil"
 	"github.com/knocklabs/knock-mgmt-go/option"
+	"github.com/knocklabs/knock-mgmt-go/packages/param"
 )
 
 func TestSchemaGetWithOptionalParams(t *testing.T) {
@@ -88,10 +89,19 @@ func TestSchemaUpsertWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"item_type",
 		knockmapi.SchemaUpsertParams{
+			Schema: knockmapi.ItemSchemaRequestParam{
+				Properties: []knockmapi.ItemSchemaPropertyParam{{
+					Key:         "plan",
+					Description: knockmapi.String("The user's current billing plan."),
+					ItemType:    param.Null[string](),
+					PreviewText: knockmapi.String("Enterprise"),
+					Type:        knockmapi.String("string"),
+					Visible:     knockmapi.Bool(true),
+				}},
+			},
 			Branch:      knockmapi.String("feature-branch"),
 			Collection:  knockmapi.String("collection"),
 			Environment: knockmapi.String("development"),
-			Body:        map[string]any{},
 		},
 	)
 	if err != nil {
@@ -120,10 +130,19 @@ func TestSchemaValidateWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"item_type",
 		knockmapi.SchemaValidateParams{
+			Schema: knockmapi.ItemSchemaRequestParam{
+				Properties: []knockmapi.ItemSchemaPropertyParam{{
+					Key:         "plan",
+					Description: knockmapi.String("The user's current billing plan."),
+					ItemType:    param.Null[string](),
+					PreviewText: knockmapi.String("Enterprise"),
+					Type:        knockmapi.String("string"),
+					Visible:     knockmapi.Bool(true),
+				}},
+			},
 			Branch:      knockmapi.String("feature-branch"),
 			Collection:  knockmapi.String("collection"),
 			Environment: knockmapi.String("development"),
-			Body:        map[string]any{},
 		},
 	)
 	if err != nil {

@@ -107,6 +107,28 @@ func (r *AudienceService) Discard(ctx context.Context, audienceKey string, body 
 	return res, err
 }
 
+// Unarchives the newest archive of an audience by key, with every copy archived
+// alongside it in other environments.
+//
+// Archiving deletes an audience's members, so a static audience comes back with no
+// members. Broadcasts that targeted the audience before the archive don't target
+// it again.
+//
+// Returns a 404 when the key isn't archived, including when an earlier or
+// concurrent request already restored it. Returns a 422 with the code `key_in_use`
+// when a live audience uses the key. Audiences aren't branched, so passing a
+// `branch` returns a 422.
+func (r *AudienceService) Unarchive(ctx context.Context, audienceKey string, body AudienceUnarchiveParams, opts ...option.RequestOption) (res *AudienceUnarchiveResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if audienceKey == "" {
+		err = errors.New("missing required audience_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/audiences/%s/unarchive", audienceKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
 // Updates an audience of a given key, or creates a new one if it does not yet
 // exist.
 func (r *AudienceService) Upsert(ctx context.Context, audienceKey string, params AudienceUpsertParams, opts ...option.RequestOption) (res *AudienceUpsertResponse, err error) {
@@ -473,10 +495,6 @@ type DynamicAudience struct {
 	Key string `json:"key" api:"required"`
 	// The name of the audience.
 	Name string `json:"name" api:"required"`
-	// A list of segments that define the dynamic audience membership criteria. Each
-	// segment contains one or more conditions joined by AND. Multiple segments are
-	// joined by OR.
-	Segments []DynamicAudienceSegment `json:"segments" api:"required"`
 	// The type of audience. Always `dynamic` for dynamic audiences.
 	//
 	// Any of "dynamic".
@@ -485,6 +503,10 @@ type DynamicAudience struct {
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
 	// A description of the audience.
 	Description string `json:"description" api:"nullable"`
+	// A list of segments that define the dynamic audience membership criteria. Each
+	// segment contains one or more conditions joined by AND. Multiple segments are
+	// joined by OR.
+	Segments []DynamicAudienceSegment `json:"segments"`
 	// The SHA hash of the audience data.
 	Sha string `json:"sha" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -493,10 +515,10 @@ type DynamicAudience struct {
 		Environment respjson.Field
 		Key         respjson.Field
 		Name        respjson.Field
-		Segments    respjson.Field
 		Type        respjson.Field
 		UpdatedAt   respjson.Field
 		Description respjson.Field
+		Segments    respjson.Field
 		Sha         respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
@@ -508,6 +530,13 @@ func (r DynamicAudience) RawJSON() string { return r.JSON.raw }
 func (r *DynamicAudience) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
+
+// The type of audience. Always `dynamic` for dynamic audiences.
+type DynamicAudienceType string
+
+const (
+	DynamicAudienceTypeDynamic DynamicAudienceType = "dynamic"
+)
 
 type DynamicAudienceSegment struct {
 	// A list of conditions within this segment, joined by AND.
@@ -525,13 +554,6 @@ func (r DynamicAudienceSegment) RawJSON() string { return r.JSON.raw }
 func (r *DynamicAudienceSegment) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
-
-// The type of audience. Always `dynamic` for dynamic audiences.
-type DynamicAudienceType string
-
-const (
-	DynamicAudienceTypeDynamic DynamicAudienceType = "dynamic"
-)
 
 // A static audience where members are explicitly added or removed via the API.
 type StaticAudience struct {
@@ -616,6 +638,26 @@ type AudienceDiscardResponse struct {
 // Returns the unmodified JSON received from the API
 func (r AudienceDiscardResponse) RawJSON() string { return r.JSON.raw }
 func (r *AudienceDiscardResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the Audience response under the `audience` key.
+type AudienceUnarchiveResponse struct {
+	// An audience defines a set of users that can be targeted for notifications. Can
+	// be either a `StaticAudience` (members explicitly added/removed) or a
+	// `DynamicAudience` (members determined by segment conditions).
+	Audience AudienceUnion `json:"audience" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Audience    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AudienceUnarchiveResponse) RawJSON() string { return r.JSON.raw }
+func (r *AudienceUnarchiveResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -733,6 +775,21 @@ type AudienceDiscardParams struct {
 
 // URLQuery serializes [AudienceDiscardParams]'s query parameters as `url.Values`.
 func (r AudienceDiscardParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type AudienceUnarchiveParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [AudienceUnarchiveParams]'s query parameters as
+// `url.Values`.
+func (r AudienceUnarchiveParams) URLQuery() (v url.Values, err error) {
 	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
 		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,

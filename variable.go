@@ -51,9 +51,11 @@ func (r *VariableService) Get(ctx context.Context, key string, opts ...option.Re
 	return res, err
 }
 
-// Returns a list of variables. When an environment is specified, returns
-// per-environment variables. Otherwise, returns project-scoped variables with
-// per-environment overrides.
+// Returns a list of variables. When an environment is specified, returns a
+// paginated list of that environment's variables, each with its `owner` and
+// `environment`. Otherwise, returns every project-scoped variable with its
+// per-environment overrides in `environment_values`, in a single page that ignores
+// the pagination parameters.
 func (r *VariableService) List(ctx context.Context, query VariableListParams, opts ...option.RequestOption) (res *pagination.EntriesCursor[Variable], err error) {
 	var raw *http.Response
 	opts = slices.Concat(r.Options, opts)
@@ -71,9 +73,11 @@ func (r *VariableService) List(ctx context.Context, query VariableListParams, op
 	return res, nil
 }
 
-// Returns a list of variables. When an environment is specified, returns
-// per-environment variables. Otherwise, returns project-scoped variables with
-// per-environment overrides.
+// Returns a list of variables. When an environment is specified, returns a
+// paginated list of that environment's variables, each with its `owner` and
+// `environment`. Otherwise, returns every project-scoped variable with its
+// per-environment overrides in `environment_values`, in a single page that ignores
+// the pagination parameters.
 func (r *VariableService) ListAutoPaging(ctx context.Context, query VariableListParams, opts ...option.RequestOption) *pagination.EntriesCursorAutoPager[Variable] {
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
@@ -122,9 +126,17 @@ type Variable struct {
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
 	// The description of the variable.
 	Description string `json:"description" api:"nullable"`
+	// The slug of the environment the value belongs to. Only present for
+	// environment-scoped responses.
+	Environment string `json:"environment"`
 	// A map of environment slugs to their override values. Only present for
 	// project-scoped responses.
 	EnvironmentValues map[string]string `json:"environment_values"`
+	// Whether the variable was created by a user or is managed by Knock (`system`).
+	// Only present for environment-scoped responses.
+	//
+	// Any of "user", "system".
+	Owner VariableOwner `json:"owner"`
 	// The default value of the variable. For secret variables, this is obfuscated.
 	Value string `json:"value" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -134,7 +146,9 @@ type Variable struct {
 		Type              respjson.Field
 		UpdatedAt         respjson.Field
 		Description       respjson.Field
+		Environment       respjson.Field
 		EnvironmentValues respjson.Field
+		Owner             respjson.Field
 		Value             respjson.Field
 		ExtraFields       map[string]respjson.Field
 		raw               string
@@ -153,6 +167,15 @@ type VariableType string
 const (
 	VariableTypePublic VariableType = "public"
 	VariableTypeSecret VariableType = "secret"
+)
+
+// Whether the variable was created by a user or is managed by Knock (`system`).
+// Only present for environment-scoped responses.
+type VariableOwner string
+
+const (
+	VariableOwnerUser   VariableOwner = "user"
+	VariableOwnerSystem VariableOwner = "system"
 )
 
 type VariableListParams struct {

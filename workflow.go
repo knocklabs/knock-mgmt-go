@@ -47,7 +47,9 @@ func NewWorkflowService(opts ...option.RequestOption) (r WorkflowService) {
 	return
 }
 
-// Retrieve a workflow by its key in a given environment.
+// Retrieve a workflow by its key in a given environment. HTTP fetch steps omit
+// `url`, `body`, `headers`, `query_params` and `signing_key` from their settings
+// unless the token has the `workflows:manage` permission in the environment.
 func (r *WorkflowService) Get(ctx context.Context, workflowKey string, query WorkflowGetParams, opts ...option.RequestOption) (res *WorkflowGetResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if workflowKey == "" {
@@ -60,7 +62,9 @@ func (r *WorkflowService) Get(ctx context.Context, workflowKey string, query Wor
 }
 
 // Returns a paginated list of workflows available in a given environment. The
-// workflows are returned alphabetically by `key`.
+// workflows are returned alphabetically by `key`. HTTP fetch steps omit `url`,
+// `body`, `headers`, `query_params` and `signing_key` from their settings unless
+// the token has the `workflows:manage` permission in the environment.
 func (r *WorkflowService) List(ctx context.Context, query WorkflowListParams, opts ...option.RequestOption) (res *pagination.EntriesCursor[Workflow], err error) {
 	var raw *http.Response
 	opts = slices.Concat(r.Options, opts)
@@ -79,7 +83,9 @@ func (r *WorkflowService) List(ctx context.Context, query WorkflowListParams, op
 }
 
 // Returns a paginated list of workflows available in a given environment. The
-// workflows are returned alphabetically by `key`.
+// workflows are returned alphabetically by `key`. HTTP fetch steps omit `url`,
+// `body`, `headers`, `query_params` and `signing_key` from their settings unless
+// the token has the `workflows:manage` permission in the environment.
 func (r *WorkflowService) ListAutoPaging(ctx context.Context, query WorkflowListParams, opts ...option.RequestOption) *pagination.EntriesCursorAutoPager[Workflow] {
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
@@ -1016,8 +1022,6 @@ type Workflow struct {
 	Categories []string `json:"categories"`
 	// A group of conditions to be evaluated.
 	Conditions ConditionGroupUnion `json:"conditions" api:"nullable"`
-	// The timestamp of when the workflow was deleted. (read-only).
-	DeletedAt time.Time `json:"deleted_at" format:"date-time"`
 	// An arbitrary string attached to a workflow object. Useful for adding notes about
 	// the workflow for internal purposes. Maximum of 280 characters allowed.
 	Description string `json:"description"`
@@ -1059,7 +1063,6 @@ type Workflow struct {
 		Valid                 respjson.Field
 		Categories            respjson.Field
 		Conditions            respjson.Field
-		DeletedAt             respjson.Field
 		Description           respjson.Field
 		ExitCriteria          respjson.Field
 		Settings              respjson.Field
@@ -1301,6 +1304,8 @@ type WorkflowBatchStep struct {
 	//
 	// Any of "batch".
 	Type WorkflowBatchStepType `json:"type" api:"required"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnion `json:"conditions" api:"nullable"`
 	// An arbitrary string attached to a workflow step. Useful for adding notes about
 	// the workflow for internal purposes.
 	Description string `json:"description" api:"nullable"`
@@ -1311,6 +1316,7 @@ type WorkflowBatchStep struct {
 		Ref         respjson.Field
 		Settings    respjson.Field
 		Type        respjson.Field
+		Conditions  respjson.Field
 		Description respjson.Field
 		Name        respjson.Field
 		ExtraFields map[string]respjson.Field
@@ -1422,6 +1428,8 @@ type WorkflowBatchStepParam struct {
 	Description param.Opt[string] `json:"description,omitzero"`
 	// A name for the workflow step.
 	Name param.Opt[string] `json:"name,omitzero"`
+	// A group of conditions to be evaluated.
+	Conditions ConditionGroupUnionParam `json:"conditions,omitzero"`
 	paramObj
 }
 
@@ -1662,24 +1670,41 @@ type WorkflowChatStep struct {
 	Description string `json:"description" api:"nullable"`
 	// A name for the workflow step.
 	Name string `json:"name" api:"nullable"`
+	// The ID of the conversation that holds the message in `reply_to_message_id`, for
+	// providers that need one, such as Microsoft Teams. Supports Liquid. Requires
+	// `reply_to_message_id`.
+	ReplyToConversationID string `json:"reply_to_conversation_id" api:"nullable"`
+	// The ID of the parent message in an existing thread, so the message is sent as a
+	// threaded reply. Supports Liquid, and is usually supplied through workflow data.
+	// For Microsoft Teams, the activity ID of the thread's root message. Can't be
+	// combined with `reply_to_step_ref`.
+	ReplyToMessageID string `json:"reply_to_message_id" api:"nullable"`
+	// The `ref` of an earlier chat step in the workflow that uses the same channel.
+	// The message is sent as a threaded reply to the message that step delivered, to
+	// the same destination. Can't be combined with `reply_to_message_id` or a
+	// `template.settings.recipient_connection` override.
+	ReplyToStepRef string `json:"reply_to_step_ref" api:"nullable"`
 	// A list of send window objects. Must include one send window object per day of
 	// the week.
 	SendWindows []SendWindow `json:"send_windows" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Ref              respjson.Field
-		Template         respjson.Field
-		Type             respjson.Field
-		ChannelGroupKey  respjson.Field
-		ChannelKey       respjson.Field
-		ChannelOverrides respjson.Field
-		ChannelType      respjson.Field
-		Conditions       respjson.Field
-		Description      respjson.Field
-		Name             respjson.Field
-		SendWindows      respjson.Field
-		ExtraFields      map[string]respjson.Field
-		raw              string
+		Ref                   respjson.Field
+		Template              respjson.Field
+		Type                  respjson.Field
+		ChannelGroupKey       respjson.Field
+		ChannelKey            respjson.Field
+		ChannelOverrides      respjson.Field
+		ChannelType           respjson.Field
+		Conditions            respjson.Field
+		Description           respjson.Field
+		Name                  respjson.Field
+		ReplyToConversationID respjson.Field
+		ReplyToMessageID      respjson.Field
+		ReplyToStepRef        respjson.Field
+		SendWindows           respjson.Field
+		ExtraFields           map[string]respjson.Field
+		raw                   string
 	} `json:"-"`
 }
 
@@ -1738,6 +1763,20 @@ type WorkflowChatStepParam struct {
 	Description param.Opt[string] `json:"description,omitzero"`
 	// A name for the workflow step.
 	Name param.Opt[string] `json:"name,omitzero"`
+	// The ID of the conversation that holds the message in `reply_to_message_id`, for
+	// providers that need one, such as Microsoft Teams. Supports Liquid. Requires
+	// `reply_to_message_id`.
+	ReplyToConversationID param.Opt[string] `json:"reply_to_conversation_id,omitzero"`
+	// The ID of the parent message in an existing thread, so the message is sent as a
+	// threaded reply. Supports Liquid, and is usually supplied through workflow data.
+	// For Microsoft Teams, the activity ID of the thread's root message. Can't be
+	// combined with `reply_to_step_ref`.
+	ReplyToMessageID param.Opt[string] `json:"reply_to_message_id,omitzero"`
+	// The `ref` of an earlier chat step in the workflow that uses the same channel.
+	// The message is sent as a threaded reply to the message that step delivered, to
+	// the same destination. Can't be combined with `reply_to_message_id` or a
+	// `template.settings.recipient_connection` override.
+	ReplyToStepRef param.Opt[string] `json:"reply_to_step_ref,omitzero"`
 	// A list of send window objects. Must include one send window object per day of
 	// the week.
 	SendWindows []SendWindowParam `json:"send_windows,omitzero"`
@@ -3030,15 +3069,23 @@ type WorkflowStepUnion struct {
 	ChannelKey      string                    `json:"channel_key"`
 	ChannelType     string                    `json:"channel_type"`
 	// This field is from variant [WorkflowWebhookStep].
-	Conditions  ConditionGroupUnion `json:"conditions"`
-	Description string              `json:"description"`
-	Name        string              `json:"name"`
-	SendWindows []SendWindow        `json:"send_windows"`
+	Conditions ConditionGroupUnion `json:"conditions"`
+	// This field is from variant [WorkflowWebhookStep].
+	DataInputValuesStr string       `json:"data_input_values_str"`
+	Description        string       `json:"description"`
+	Name               string       `json:"name"`
+	SendWindows        []SendWindow `json:"send_windows"`
 	// This field is a union of [InAppFeedChannelSettings], [ChatChannelSettings],
 	// [SMSChannelSettings], [PushChannelSettings], [EmailChannelSettings]
 	ChannelOverrides WorkflowStepUnionChannelOverrides `json:"channel_overrides"`
 	// This field is from variant [WorkflowInAppGuideStep].
 	GuideKey string `json:"guide_key"`
+	// This field is from variant [WorkflowChatStep].
+	ReplyToConversationID string `json:"reply_to_conversation_id"`
+	// This field is from variant [WorkflowChatStep].
+	ReplyToMessageID string `json:"reply_to_message_id"`
+	// This field is from variant [WorkflowChatStep].
+	ReplyToStepRef string `json:"reply_to_step_ref"`
 	// This field is a union of [WorkflowAIAgentStepSettings],
 	// [WorkflowDelayStepSettings], [WorkflowWaitForEventStepSettingsUnion],
 	// [WorkflowBatchStepSettings], [ReusableRequestSettings],
@@ -3056,24 +3103,28 @@ type WorkflowStepUnion struct {
 	// This field is from variant [WorkflowRandomCohortStep].
 	CohortKey string `json:"cohort_key"`
 	JSON      struct {
-		Ref              respjson.Field
-		Template         respjson.Field
-		Type             respjson.Field
-		ChannelGroupKey  respjson.Field
-		ChannelKey       respjson.Field
-		ChannelType      respjson.Field
-		Conditions       respjson.Field
-		Description      respjson.Field
-		Name             respjson.Field
-		SendWindows      respjson.Field
-		ChannelOverrides respjson.Field
-		GuideKey         respjson.Field
-		Settings         respjson.Field
-		ReusableStepKey  respjson.Field
-		Branches         respjson.Field
-		CohortBranches   respjson.Field
-		CohortKey        respjson.Field
-		raw              string
+		Ref                   respjson.Field
+		Template              respjson.Field
+		Type                  respjson.Field
+		ChannelGroupKey       respjson.Field
+		ChannelKey            respjson.Field
+		ChannelType           respjson.Field
+		Conditions            respjson.Field
+		DataInputValuesStr    respjson.Field
+		Description           respjson.Field
+		Name                  respjson.Field
+		SendWindows           respjson.Field
+		ChannelOverrides      respjson.Field
+		GuideKey              respjson.Field
+		ReplyToConversationID respjson.Field
+		ReplyToMessageID      respjson.Field
+		ReplyToStepRef        respjson.Field
+		Settings              respjson.Field
+		ReusableStepKey       respjson.Field
+		Branches              respjson.Field
+		CohortBranches        respjson.Field
+		CohortKey             respjson.Field
+		raw                   string
 	} `json:"-"`
 }
 
@@ -3213,12 +3264,12 @@ type WorkflowStepUnionTemplate struct {
 	ActionURL string `json:"action_url"`
 	// This field is from variant [ChatTemplate].
 	JsonBody string `json:"json_body"`
+	// This field is a union of [ChatTemplateSettings], [SMSTemplateSettings],
+	// [PushTemplateSettings], [EmailTemplateSettings]
+	Settings WorkflowStepUnionTemplateSettings `json:"settings"`
 	// This field is from variant [ChatTemplate].
 	Summary  string `json:"summary"`
 	TextBody string `json:"text_body"`
-	// This field is a union of [SMSTemplateSettings], [PushTemplateSettings],
-	// [EmailTemplateSettings]
-	Settings WorkflowStepUnionTemplateSettings `json:"settings"`
 	// This field is from variant [PushTemplate].
 	Title string `json:"title"`
 	// This field is from variant [EmailTemplate].
@@ -3227,6 +3278,8 @@ type WorkflowStepUnionTemplate struct {
 	HTMLBody string `json:"html_body"`
 	// This field is from variant [EmailTemplate].
 	IsMjml bool `json:"is_mjml"`
+	// This field is from variant [EmailTemplate].
+	PreviewText string `json:"preview_text"`
 	// This field is from variant [EmailTemplate].
 	VisualBlocks []EmailTemplateVisualBlockUnion `json:"visual_blocks"`
 	JSON         struct {
@@ -3239,13 +3292,14 @@ type WorkflowStepUnionTemplate struct {
 		ActionButtons respjson.Field
 		ActionURL     respjson.Field
 		JsonBody      respjson.Field
+		Settings      respjson.Field
 		Summary       respjson.Field
 		TextBody      respjson.Field
-		Settings      respjson.Field
 		Title         respjson.Field
 		Subject       respjson.Field
 		HTMLBody      respjson.Field
 		IsMjml        respjson.Field
+		PreviewText   respjson.Field
 		VisualBlocks  respjson.Field
 		raw           string
 	} `json:"-"`
@@ -3262,7 +3316,9 @@ func (r *WorkflowStepUnionTemplate) UnmarshalJSON(data []byte) error {
 // For type safety it is recommended to directly use a variant of the
 // [WorkflowStepUnion].
 type WorkflowStepUnionTemplateSettings struct {
-	PayloadOverrides string `json:"payload_overrides"`
+	// This field is from variant [ChatTemplateSettings].
+	RecipientConnection string `json:"recipient_connection"`
+	PayloadOverrides    string `json:"payload_overrides"`
 	// This field is from variant [SMSTemplateSettings].
 	ToNumber string `json:"to_number"`
 	// This field is from variant [PushTemplateSettings].
@@ -3274,13 +3330,14 @@ type WorkflowStepUnionTemplateSettings struct {
 	// This field is from variant [EmailTemplateSettings].
 	PreContent string `json:"pre_content"`
 	JSON       struct {
-		PayloadOverrides respjson.Field
-		ToNumber         respjson.Field
-		DeliveryType     respjson.Field
-		AttachmentKey    respjson.Field
-		LayoutKey        respjson.Field
-		PreContent       respjson.Field
-		raw              string
+		RecipientConnection respjson.Field
+		PayloadOverrides    respjson.Field
+		ToNumber            respjson.Field
+		DeliveryType        respjson.Field
+		AttachmentKey       respjson.Field
+		LayoutKey           respjson.Field
+		PreContent          respjson.Field
+		raw                 string
 	} `json:"-"`
 }
 
@@ -3299,7 +3356,8 @@ type WorkflowStepUnionChannelOverrides struct {
 	// This field is from variant [ChatChannelSettings].
 	EmailBasedUserIDResolution bool `json:"email_based_user_id_resolution"`
 	// This field is from variant [ChatChannelSettings].
-	LinkTrackingUsesShortLinks bool `json:"link_tracking_uses_short_links"`
+	LinkTrackingUsesShortLinks bool   `json:"link_tracking_uses_short_links"`
+	JsonOverrides              string `json:"json_overrides"`
 	// This field is from variant [PushChannelSettings].
 	TokenDeregistration bool `json:"token_deregistration"`
 	// This field is from variant [EmailChannelSettings].
@@ -3307,11 +3365,11 @@ type WorkflowStepUnionChannelOverrides struct {
 	// This field is from variant [EmailChannelSettings].
 	CcAddress string `json:"cc_address"`
 	// This field is from variant [EmailChannelSettings].
+	CssInliningEnabled bool `json:"css_inlining_enabled"`
+	// This field is from variant [EmailChannelSettings].
 	FromAddress string `json:"from_address"`
 	// This field is from variant [EmailChannelSettings].
 	FromName string `json:"from_name"`
-	// This field is from variant [EmailChannelSettings].
-	JsonOverrides string `json:"json_overrides"`
 	// This field is from variant [EmailChannelSettings].
 	OpenTracking bool `json:"open_tracking"`
 	// This field is from variant [EmailChannelSettings].
@@ -3322,12 +3380,13 @@ type WorkflowStepUnionChannelOverrides struct {
 		LinkTracking               respjson.Field
 		EmailBasedUserIDResolution respjson.Field
 		LinkTrackingUsesShortLinks respjson.Field
+		JsonOverrides              respjson.Field
 		TokenDeregistration        respjson.Field
 		BccAddress                 respjson.Field
 		CcAddress                  respjson.Field
+		CssInliningEnabled         respjson.Field
 		FromAddress                respjson.Field
 		FromName                   respjson.Field
-		JsonOverrides              respjson.Field
 		OpenTracking               respjson.Field
 		ReplyToAddress             respjson.Field
 		ToAddress                  respjson.Field
@@ -3933,9 +3992,41 @@ func (u *WorkflowStepUnionParam) asAny() any {
 }
 
 // Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowStepUnionParam) GetDataInputValuesStr() *string {
+	if vt := u.OfWorkflowWebhookStep; vt != nil && vt.DataInputValuesStr.Valid() {
+		return &vt.DataInputValuesStr.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
 func (u WorkflowStepUnionParam) GetGuideKey() *string {
 	if vt := u.OfWorkflowInAppGuideStep; vt != nil && vt.GuideKey.Valid() {
 		return &vt.GuideKey.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowStepUnionParam) GetReplyToConversationID() *string {
+	if vt := u.OfWorkflowChatStep; vt != nil && vt.ReplyToConversationID.Valid() {
+		return &vt.ReplyToConversationID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowStepUnionParam) GetReplyToMessageID() *string {
+	if vt := u.OfWorkflowChatStep; vt != nil && vt.ReplyToMessageID.Valid() {
+		return &vt.ReplyToMessageID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WorkflowStepUnionParam) GetReplyToStepRef() *string {
+	if vt := u.OfWorkflowChatStep; vt != nil && vt.ReplyToStepRef.Valid() {
+		return &vt.ReplyToStepRef.Value
 	}
 	return nil
 }
@@ -4348,7 +4439,7 @@ func (u workflowStepUnionParamTemplate) GetSummary() *string {
 func (u workflowStepUnionParamTemplate) GetTitle() *string {
 	switch vt := u.any.(type) {
 	case *PushTemplateParam:
-		return &vt.Title
+		return paramutil.AddrIfPresent(vt.Title)
 	}
 	return nil
 }
@@ -4381,6 +4472,15 @@ func (u workflowStepUnionParamTemplate) GetIsMjml() *bool {
 }
 
 // Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamTemplate) GetPreviewText() *string {
+	switch vt := u.any.(type) {
+	case *EmailTemplateParam:
+		return paramutil.AddrIfPresent(vt.PreviewText)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
 func (u workflowStepUnionParamTemplate) GetVisualBlocks() []EmailTemplateVisualBlockUnionParam {
 	switch vt := u.any.(type) {
 	case *EmailTemplateParam:
@@ -4395,7 +4495,7 @@ func (u workflowStepUnionParamTemplate) GetMarkdownBody() *string {
 	case *InAppFeedTemplateParam:
 		return (*string)(&vt.MarkdownBody)
 	case *ChatTemplateParam:
-		return (*string)(&vt.MarkdownBody)
+		return paramutil.AddrIfPresent(vt.MarkdownBody)
 	}
 	return nil
 }
@@ -4418,6 +4518,8 @@ func (u workflowStepUnionParamTemplate) GetTextBody() *string {
 // Or use AsAny() to get the underlying value
 func (u workflowStepUnionParamTemplate) GetSettings() (res workflowStepUnionParamTemplateSettings) {
 	switch vt := u.any.(type) {
+	case *ChatTemplateParam:
+		res.any = &vt.Settings
 	case *SMSTemplateParam:
 		res.any = &vt.Settings
 	case *PushTemplateParam:
@@ -4428,13 +4530,15 @@ func (u workflowStepUnionParamTemplate) GetSettings() (res workflowStepUnionPara
 	return res
 }
 
-// Can have the runtime types [*SMSTemplateSettingsParam],
-// [*PushTemplateSettingsParam], [*EmailTemplateSettingsParam]
+// Can have the runtime types [*ChatTemplateSettingsParam],
+// [*SMSTemplateSettingsParam], [*PushTemplateSettingsParam],
+// [*EmailTemplateSettingsParam]
 type workflowStepUnionParamTemplateSettings struct{ any }
 
 // Use the following switch statement to get the type of the union:
 //
 //	switch u.AsAny().(type) {
+//	case *knockmapi.ChatTemplateSettingsParam:
 //	case *knockmapi.SMSTemplateSettingsParam:
 //	case *knockmapi.PushTemplateSettingsParam:
 //	case *knockmapi.EmailTemplateSettingsParam:
@@ -4442,6 +4546,15 @@ type workflowStepUnionParamTemplateSettings struct{ any }
 //	    fmt.Errorf("not present")
 //	}
 func (u workflowStepUnionParamTemplateSettings) AsAny() any { return u.any }
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamTemplateSettings) GetRecipientConnection() *string {
+	switch vt := u.any.(type) {
+	case *ChatTemplateSettingsParam:
+		return paramutil.AddrIfPresent(vt.RecipientConnection)
+	}
+	return nil
+}
 
 // Returns a pointer to the underlying variant's property, if present.
 func (u workflowStepUnionParamTemplateSettings) GetToNumber() *string {
@@ -4520,6 +4633,8 @@ func (u WorkflowStepUnionParam) GetConditions() *ConditionGroupUnionParam {
 	} else if vt := u.OfWorkflowDelayStep; vt != nil {
 		return &vt.Conditions
 	} else if vt := u.OfWorkflowWaitForEventStep; vt != nil {
+		return &vt.Conditions
+	} else if vt := u.OfWorkflowBatchStep; vt != nil {
 		return &vt.Conditions
 	} else if vt := u.OfWorkflowFetchStep; vt != nil {
 		return &vt.Conditions
@@ -4643,6 +4758,15 @@ func (u workflowStepUnionParamChannelOverrides) GetCcAddress() *string {
 }
 
 // Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamChannelOverrides) GetCssInliningEnabled() *bool {
+	switch vt := u.any.(type) {
+	case *EmailChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.CssInliningEnabled)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
 func (u workflowStepUnionParamChannelOverrides) GetFromAddress() *string {
 	switch vt := u.any.(type) {
 	case *EmailChannelSettingsParam:
@@ -4656,15 +4780,6 @@ func (u workflowStepUnionParamChannelOverrides) GetFromName() *string {
 	switch vt := u.any.(type) {
 	case *EmailChannelSettingsParam:
 		return paramutil.AddrIfPresent(vt.FromName)
-	}
-	return nil
-}
-
-// Returns a pointer to the underlying variant's property, if present.
-func (u workflowStepUnionParamChannelOverrides) GetJsonOverrides() *string {
-	switch vt := u.any.(type) {
-	case *EmailChannelSettingsParam:
-		return paramutil.AddrIfPresent(vt.JsonOverrides)
 	}
 	return nil
 }
@@ -4707,6 +4822,19 @@ func (u workflowStepUnionParamChannelOverrides) GetLinkTracking() *bool {
 		return paramutil.AddrIfPresent(vt.LinkTracking)
 	case *EmailChannelSettingsParam:
 		return paramutil.AddrIfPresent(vt.LinkTracking)
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u workflowStepUnionParamChannelOverrides) GetJsonOverrides() *string {
+	switch vt := u.any.(type) {
+	case *SMSChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.JsonOverrides)
+	case *PushChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.JsonOverrides)
+	case *EmailChannelSettingsParam:
+		return paramutil.AddrIfPresent(vt.JsonOverrides)
 	}
 	return nil
 }
@@ -5194,6 +5322,8 @@ func (u workflowStepUnionParamSettings) GetUpdateProperties() *string {
 // Returns a pointer to the underlying variant's property, if present.
 func (u workflowStepUnionParamSettings) GetRecipientMode() *string {
 	switch vt := u.any.(type) {
+	case *WorkflowUpdateObjectStepSettingsParam:
+		return (*string)(&vt.RecipientMode)
 	case *WorkflowUpdateTenantStepSettingsParam:
 		return (*string)(&vt.RecipientMode)
 	case *WorkflowUpdateUserStepSettingsParam:
@@ -6280,10 +6410,15 @@ type WorkflowUpdateObjectStepSettings struct {
 	// A JSON string or Liquid template that evaluates to the properties to update on
 	// the object.
 	UpdateProperties string `json:"update_properties" api:"required"`
+	// How the object to update is chosen. Always `reference` for update object steps.
+	//
+	// Any of "reference".
+	RecipientMode string `json:"recipient_mode"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		RecipientGid     respjson.Field
 		UpdateProperties respjson.Field
+		RecipientMode    respjson.Field
 		ExtraFields      map[string]respjson.Field
 		raw              string
 	} `json:"-"`
@@ -6343,6 +6478,10 @@ type WorkflowUpdateObjectStepSettingsParam struct {
 	// A JSON string or Liquid template that evaluates to the properties to update on
 	// the object.
 	UpdateProperties string `json:"update_properties" api:"required"`
+	// How the object to update is chosen. Always `reference` for update object steps.
+	//
+	// Any of "reference".
+	RecipientMode string `json:"recipient_mode,omitzero"`
 	paramObj
 }
 
@@ -6352,6 +6491,12 @@ func (r WorkflowUpdateObjectStepSettingsParam) MarshalJSON() (data []byte, err e
 }
 func (r *WorkflowUpdateObjectStepSettingsParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+func init() {
+	apijson.RegisterFieldValidator[WorkflowUpdateObjectStepSettingsParam](
+		"recipient_mode", "reference",
+	)
 }
 
 // An update tenant step. Updates properties of a specific tenant referenced in the
@@ -6673,6 +6818,9 @@ type WorkflowWebhookStep struct {
 	ChannelType WorkflowWebhookStepChannelType `json:"channel_type"`
 	// A group of conditions to be evaluated.
 	Conditions ConditionGroupUnion `json:"conditions" api:"nullable"`
+	// A JSON string of input values for this step. Validated against the input schema
+	// of the step's channel.
+	DataInputValuesStr string `json:"data_input_values_str" api:"nullable"`
 	// An arbitrary string attached to a workflow step. Useful for adding notes about
 	// the workflow for internal purposes.
 	Description string `json:"description" api:"nullable"`
@@ -6683,18 +6831,19 @@ type WorkflowWebhookStep struct {
 	SendWindows []SendWindow `json:"send_windows" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		Ref             respjson.Field
-		Template        respjson.Field
-		Type            respjson.Field
-		ChannelGroupKey respjson.Field
-		ChannelKey      respjson.Field
-		ChannelType     respjson.Field
-		Conditions      respjson.Field
-		Description     respjson.Field
-		Name            respjson.Field
-		SendWindows     respjson.Field
-		ExtraFields     map[string]respjson.Field
-		raw             string
+		Ref                respjson.Field
+		Template           respjson.Field
+		Type               respjson.Field
+		ChannelGroupKey    respjson.Field
+		ChannelKey         respjson.Field
+		ChannelType        respjson.Field
+		Conditions         respjson.Field
+		DataInputValuesStr respjson.Field
+		Description        respjson.Field
+		Name               respjson.Field
+		SendWindows        respjson.Field
+		ExtraFields        map[string]respjson.Field
+		raw                string
 	} `json:"-"`
 }
 
@@ -6751,6 +6900,9 @@ type WorkflowWebhookStepParam struct {
 	// 'postmark', 'sendgrid-marketing') to send the notification through. Either
 	// `channel_key` or `channel_group_key` must be provided, but not both.
 	ChannelKey param.Opt[string] `json:"channel_key,omitzero"`
+	// A JSON string of input values for this step. Validated against the input schema
+	// of the step's channel.
+	DataInputValuesStr param.Opt[string] `json:"data_input_values_str,omitzero"`
 	// An arbitrary string attached to a workflow step. Useful for adding notes about
 	// the workflow for internal purposes.
 	Description param.Opt[string] `json:"description,omitzero"`
@@ -6808,8 +6960,6 @@ type WorkflowGetResponse struct {
 	// Information about a user within the Knock dashboard. Not to be confused with an
 	// external user (recipient) of a workflow.
 	CreatedBy MemberUser `json:"created_by" api:"nullable"`
-	// The timestamp of when the workflow was deleted. (read-only).
-	DeletedAt time.Time `json:"deleted_at" format:"date-time"`
 	// An arbitrary string attached to a workflow object. Useful for adding notes about
 	// the workflow for internal purposes. Maximum of 280 characters allowed.
 	Description string `json:"description"`
@@ -6855,7 +7005,6 @@ type WorkflowGetResponse struct {
 		Categories            respjson.Field
 		Conditions            respjson.Field
 		CreatedBy             respjson.Field
-		DeletedAt             respjson.Field
 		Description           respjson.Field
 		ExitCriteria          respjson.Field
 		Settings              respjson.Field

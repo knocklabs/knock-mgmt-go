@@ -131,8 +131,6 @@ type MessageType struct {
 	//
 	// Any of "system", "user".
 	Owner MessageTypeOwner `json:"owner" api:"required"`
-	// An HTML/liquid template for the message type preview.
-	Preview string `json:"preview" api:"required"`
 	// The semantic version of the message type.
 	Semver string `json:"semver" api:"required"`
 	// The SHA hash of the message type.
@@ -143,15 +141,13 @@ type MessageType struct {
 	Valid bool `json:"valid" api:"required"`
 	// The variants of the message type.
 	Variants []MessageTypeVariant `json:"variants" api:"required"`
-	// The timestamp of when the message type was deleted.
-	ArchivedAt time.Time `json:"archived_at" api:"nullable" format:"date-time"`
-	// The timestamp of when the message type was deleted.
-	DeletedAt time.Time `json:"deleted_at" api:"nullable" format:"date-time"`
 	// An arbitrary string attached to a message type object. Useful for adding notes
 	// about the message type for internal purposes. Maximum of 280 characters allowed.
 	Description string `json:"description" api:"nullable"`
 	// The icon name of the message type.
 	IconName string `json:"icon_name"`
+	// An HTML/liquid template for the message type preview.
+	Preview string `json:"preview"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		CreatedAt   respjson.Field
@@ -159,16 +155,14 @@ type MessageType struct {
 		Key         respjson.Field
 		Name        respjson.Field
 		Owner       respjson.Field
-		Preview     respjson.Field
 		Semver      respjson.Field
 		Sha         respjson.Field
 		UpdatedAt   respjson.Field
 		Valid       respjson.Field
 		Variants    respjson.Field
-		ArchivedAt  respjson.Field
-		DeletedAt   respjson.Field
 		Description respjson.Field
 		IconName    respjson.Field
+		Preview     respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`

@@ -78,6 +78,69 @@ func (r *TranslationService) ListAutoPaging(ctx context.Context, query Translati
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
 
+// Archives a translation, identified by its locale code, namespace and tenant,
+// across all environments, not only the one in the request. The token needs the
+// `translations:manage` permission in every environment that holds a copy of the
+// translation.
+//
+// Archiving renames the translation's locale code in every environment, so a new
+// translation can use it. Templates that use the translation's keys fall back to
+// the base language or default locale, when one exists. Restore it with the
+// unarchive endpoint, using its original locale code.
+//
+// Returns a 404 when no live translation matches, including when it's already
+// archived.
+func (r *TranslationService) Delete(ctx context.Context, localeCode string, body TranslationDeleteParams, opts ...option.RequestOption) (res *TranslationDeleteResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if localeCode == "" {
+		err = errors.New("missing required locale_code parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/translations/%s", localeCode)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, body, &res, opts...)
+	return res, err
+}
+
+// Discards the uncommitted changes to a translation in a given environment,
+// returning it to its last committed version. Other environments aren't changed.
+//
+// Returns the translation unchanged when it has no uncommitted changes. Returns a
+// 422 when the translation has never been committed, or can't be changed in the
+// environment.
+func (r *TranslationService) Discard(ctx context.Context, localeCode string, body TranslationDiscardParams, opts ...option.RequestOption) (res *TranslationDiscardResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if localeCode == "" {
+		err = errors.New("missing required locale_code parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/translations/%s/discard", localeCode)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
+// Restores an archived translation by its original locale code, namespace and
+// tenant, with every copy archived alongside it in other environments. The token
+// needs the `translations:manage` permission in every environment that holds a
+// copy of the archived translation.
+//
+// When the translation was archived more than once, the most recent archive in the
+// environment is restored.
+//
+// Returns a 404 when the translation isn't archived in the environment, including
+// when an earlier or concurrent request already restored it. Returns a 422 with
+// the code `key_in_use` when a live translation in any environment uses the locale
+// code, namespace and tenant.
+func (r *TranslationService) Unarchive(ctx context.Context, localeCode string, body TranslationUnarchiveParams, opts ...option.RequestOption) (res *TranslationUnarchiveResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if localeCode == "" {
+		err = errors.New("missing required locale_code parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/translations/%s/unarchive", localeCode)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
 // Updates a translation of a given locale code + namespace, or creates a new one
 // if it does not yet exist.
 //
@@ -118,29 +181,35 @@ type Translation struct {
 	// A JSON encoded string containing the key-value pairs of translation references
 	// and translation strings.
 	Content string `json:"content" api:"required"`
+	// The timestamp of when the translation was created.
+	CreatedAt time.Time `json:"created_at" api:"required" format:"date-time"`
 	// Indicates whether content is a JSON encoded object string or a string in the PO
 	// format.
 	//
 	// Any of "json", "po".
 	Format TranslationFormat `json:"format" api:"required"`
-	// The timestamp of when the translation was created.
-	InsertedAt time.Time `json:"inserted_at" api:"required" format:"date-time"`
 	// The locale code for the translation object.
 	LocaleCode string `json:"locale_code" api:"required"`
-	// An optional namespace for the translation to help categorize your translations.
-	Namespace string `json:"namespace" api:"required"`
 	// The timestamp of when the translation was last updated.
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
+	// The slug of the environment in which the translation exists.
+	Environment string `json:"environment"`
+	// An optional namespace for the translation to help categorize your translations.
+	Namespace string `json:"namespace"`
+	// The SHA hash of the translation data.
+	Sha string `json:"sha"`
 	// An optional tenant identifier to scope the translation to a specific tenant.
 	Tenant string `json:"tenant"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Content     respjson.Field
+		CreatedAt   respjson.Field
 		Format      respjson.Field
-		InsertedAt  respjson.Field
 		LocaleCode  respjson.Field
-		Namespace   respjson.Field
 		UpdatedAt   respjson.Field
+		Environment respjson.Field
+		Namespace   respjson.Field
+		Sha         respjson.Field
 		Tenant      respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
@@ -210,6 +279,60 @@ type TranslationGetResponse struct {
 // Returns the unmodified JSON received from the API
 func (r TranslationGetResponse) RawJSON() string { return r.JSON.raw }
 func (r *TranslationGetResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The response from archiving a translation.
+type TranslationDeleteResponse struct {
+	// The result of the archive operation.
+	Result string `json:"result" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Result      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TranslationDeleteResponse) RawJSON() string { return r.JSON.raw }
+func (r *TranslationDeleteResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the Translation response under the `translation` key.
+type TranslationDiscardResponse struct {
+	// A translation object.
+	Translation Translation `json:"translation" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Translation respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TranslationDiscardResponse) RawJSON() string { return r.JSON.raw }
+func (r *TranslationDiscardResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the Translation response under the `translation` key.
+type TranslationUnarchiveResponse struct {
+	// A translation object.
+	Translation Translation `json:"translation" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Translation respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r TranslationUnarchiveResponse) RawJSON() string { return r.JSON.raw }
+func (r *TranslationUnarchiveResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -337,6 +460,95 @@ type TranslationListParamsFormat string
 const (
 	TranslationListParamsFormatJson TranslationListParamsFormat = "json"
 	TranslationListParamsFormatPo   TranslationListParamsFormat = "po"
+)
+
+type TranslationDeleteParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The namespace of the translation. Omit it for a translation without one.
+	Namespace param.Opt[string] `query:"namespace,omitzero" json:"-"`
+	// The tenant of the translation. Omit it for a translation without one.
+	Tenant param.Opt[string] `query:"tenant,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [TranslationDeleteParams]'s query parameters as
+// `url.Values`.
+func (r TranslationDeleteParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type TranslationDiscardParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The namespace of the translation. Omit it for a translation without one.
+	Namespace param.Opt[string] `query:"namespace,omitzero" json:"-"`
+	// The tenant of the translation. Omit it for a translation without one.
+	Tenant param.Opt[string] `query:"tenant,omitzero" json:"-"`
+	// Optionally specify the returned content format. Supports 'json' and 'po'.
+	// Defaults to 'json'.
+	//
+	// Any of "json", "po".
+	Format TranslationDiscardParamsFormat `query:"format,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [TranslationDiscardParams]'s query parameters as
+// `url.Values`.
+func (r TranslationDiscardParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+// Optionally specify the returned content format. Supports 'json' and 'po'.
+// Defaults to 'json'.
+type TranslationDiscardParamsFormat string
+
+const (
+	TranslationDiscardParamsFormatJson TranslationDiscardParamsFormat = "json"
+	TranslationDiscardParamsFormatPo   TranslationDiscardParamsFormat = "po"
+)
+
+type TranslationUnarchiveParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The namespace of the translation. Omit it for a translation without one.
+	Namespace param.Opt[string] `query:"namespace,omitzero" json:"-"`
+	// The tenant of the translation. Omit it for a translation without one.
+	Tenant param.Opt[string] `query:"tenant,omitzero" json:"-"`
+	// Optionally specify the returned content format. Supports 'json' and 'po'.
+	// Defaults to 'json'.
+	//
+	// Any of "json", "po".
+	Format TranslationUnarchiveParamsFormat `query:"format,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [TranslationUnarchiveParams]'s query parameters as
+// `url.Values`.
+func (r TranslationUnarchiveParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+// Optionally specify the returned content format. Supports 'json' and 'po'.
+// Defaults to 'json'.
+type TranslationUnarchiveParamsFormat string
+
+const (
+	TranslationUnarchiveParamsFormatJson TranslationUnarchiveParamsFormat = "json"
+	TranslationUnarchiveParamsFormatPo   TranslationUnarchiveParamsFormat = "po"
 )
 
 type TranslationUpsertParams struct {

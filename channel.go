@@ -111,6 +111,10 @@ type Channel struct {
 	// 'development', 'production'). Only included when requested via the `include`
 	// parameter or when retrieving a single channel.
 	EnvironmentSettings map[string]ChannelEnvironmentSettings `json:"environment_settings" api:"nullable"`
+	// Whether the channel was created by a user or is managed by Knock (`system`).
+	//
+	// Any of "user", "system".
+	Visibility ChannelVisibility `json:"visibility"`
 	// The resources where this channel is visible as a step destination (e.g.
 	// workflow, broadcast).
 	//
@@ -129,6 +133,7 @@ type Channel struct {
 		CustomIconURL       respjson.Field
 		Description         respjson.Field
 		EnvironmentSettings respjson.Field
+		Visibility          respjson.Field
 		VisibleIn           respjson.Field
 		ExtraFields         map[string]respjson.Field
 		raw                 string
@@ -153,6 +158,14 @@ const (
 	ChannelTypePush       ChannelType = "push"
 	ChannelTypeChat       ChannelType = "chat"
 	ChannelTypeHTTP       ChannelType = "http"
+)
+
+// Whether the channel was created by a user or is managed by Knock (`system`).
+type ChannelVisibility string
+
+const (
+	ChannelVisibilityUser   ChannelVisibility = "user"
+	ChannelVisibilitySystem ChannelVisibility = "system"
 )
 
 // Environment-specific settings for a channel.
@@ -259,6 +272,9 @@ type EmailChannelSettings struct {
 	BccAddress string `json:"bcc_address" api:"nullable"`
 	// The CC address on email notifications. Supports liquid.
 	CcAddress string `json:"cc_address" api:"nullable"`
+	// Whether Knock inlines CSS styles into HTML elements for better email client
+	// compatibility. Defaults to `true`.
+	CssInliningEnabled bool `json:"css_inlining_enabled"`
 	// The email address from which this channel will send. Supports liquid.
 	FromAddress string `json:"from_address" api:"nullable"`
 	// The name from which this channel will send. Supports liquid.
@@ -277,17 +293,18 @@ type EmailChannelSettings struct {
 	ToAddress string `json:"to_address"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		BccAddress     respjson.Field
-		CcAddress      respjson.Field
-		FromAddress    respjson.Field
-		FromName       respjson.Field
-		JsonOverrides  respjson.Field
-		LinkTracking   respjson.Field
-		OpenTracking   respjson.Field
-		ReplyToAddress respjson.Field
-		ToAddress      respjson.Field
-		ExtraFields    map[string]respjson.Field
-		raw            string
+		BccAddress         respjson.Field
+		CcAddress          respjson.Field
+		CssInliningEnabled respjson.Field
+		FromAddress        respjson.Field
+		FromName           respjson.Field
+		JsonOverrides      respjson.Field
+		LinkTracking       respjson.Field
+		OpenTracking       respjson.Field
+		ReplyToAddress     respjson.Field
+		ToAddress          respjson.Field
+		ExtraFields        map[string]respjson.Field
+		raw                string
 	} `json:"-"`
 }
 
@@ -322,6 +339,9 @@ type EmailChannelSettingsParam struct {
 	JsonOverrides param.Opt[string] `json:"json_overrides,omitzero"`
 	// The Reply-to address on email notifications. Supports liquid.
 	ReplyToAddress param.Opt[string] `json:"reply_to_address,omitzero"`
+	// Whether Knock inlines CSS styles into HTML elements for better email client
+	// compatibility. Defaults to `true`.
+	CssInliningEnabled param.Opt[bool] `json:"css_inlining_enabled,omitzero"`
 	// Whether to track link clicks on email notifications.
 	LinkTracking param.Opt[bool] `json:"link_tracking,omitzero"`
 	// Whether to track opens on email notifications.
@@ -388,11 +408,15 @@ func (r *InAppFeedChannelSettingsParam) UnmarshalJSON(data []byte) error {
 // Push channel settings. Only used as configuration as part of a workflow channel
 // step.
 type PushChannelSettings struct {
+	// A JSON template for any custom overrides to merge into the API payload that is
+	// sent to the push provider. Supports liquid.
+	JsonOverrides string `json:"json_overrides" api:"nullable"`
 	// Whether to deregister a push-token when a push send hard bounces. This is to
 	// prevent the same token from being used for future pushes.
 	TokenDeregistration bool `json:"token_deregistration"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
+		JsonOverrides       respjson.Field
 		TokenDeregistration respjson.Field
 		ExtraFields         map[string]respjson.Field
 		raw                 string
@@ -417,6 +441,9 @@ func (r PushChannelSettings) ToParam() PushChannelSettingsParam {
 // Push channel settings. Only used as configuration as part of a workflow channel
 // step.
 type PushChannelSettingsParam struct {
+	// A JSON template for any custom overrides to merge into the API payload that is
+	// sent to the push provider. Supports liquid.
+	JsonOverrides param.Opt[string] `json:"json_overrides,omitzero"`
 	// Whether to deregister a push-token when a push send hard bounces. This is to
 	// prevent the same token from being used for future pushes.
 	TokenDeregistration param.Opt[bool] `json:"token_deregistration,omitzero"`
@@ -434,13 +461,17 @@ func (r *PushChannelSettingsParam) UnmarshalJSON(data []byte) error {
 // SMS channel settings. Only used as configuration as part of a workflow channel
 // step.
 type SMSChannelSettings struct {
+	// A JSON template for any custom overrides to merge into the API payload that is
+	// sent to the SMS provider. Supports liquid.
+	JsonOverrides string `json:"json_overrides" api:"nullable"`
 	// Whether to track link clicks on SMS notifications.
 	LinkTracking bool `json:"link_tracking"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
-		LinkTracking respjson.Field
-		ExtraFields  map[string]respjson.Field
-		raw          string
+		JsonOverrides respjson.Field
+		LinkTracking  respjson.Field
+		ExtraFields   map[string]respjson.Field
+		raw           string
 	} `json:"-"`
 }
 
@@ -462,6 +493,9 @@ func (r SMSChannelSettings) ToParam() SMSChannelSettingsParam {
 // SMS channel settings. Only used as configuration as part of a workflow channel
 // step.
 type SMSChannelSettingsParam struct {
+	// A JSON template for any custom overrides to merge into the API payload that is
+	// sent to the SMS provider. Supports liquid.
+	JsonOverrides param.Opt[string] `json:"json_overrides,omitzero"`
 	// Whether to track link clicks on SMS notifications.
 	LinkTracking param.Opt[bool] `json:"link_tracking,omitzero"`
 	paramObj

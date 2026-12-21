@@ -30,9 +30,10 @@ func TestGoalGetWithOptionalParams(t *testing.T) {
 		context.TODO(),
 		"goal_key",
 		knockmapi.GoalGetParams{
-			Annotate:    knockmapi.Bool(true),
-			Branch:      knockmapi.String("feature-branch"),
-			Environment: knockmapi.String("development"),
+			Annotate:               knockmapi.Bool(true),
+			Branch:                 knockmapi.String("feature-branch"),
+			Environment:            knockmapi.String("development"),
+			HideUncommittedChanges: knockmapi.Bool(true),
 		},
 	)
 	if err != nil {
@@ -58,12 +59,13 @@ func TestGoalListWithOptionalParams(t *testing.T) {
 		option.WithServiceToken("My Service Token"),
 	)
 	_, err := client.Goals.List(context.TODO(), knockmapi.GoalListParams{
-		After:       knockmapi.String("after"),
-		Annotate:    knockmapi.Bool(true),
-		Before:      knockmapi.String("before"),
-		Branch:      knockmapi.String("feature-branch"),
-		Environment: knockmapi.String("development"),
-		Limit:       knockmapi.Int(0),
+		After:                  knockmapi.String("after"),
+		Annotate:               knockmapi.Bool(true),
+		Before:                 knockmapi.String("before"),
+		Branch:                 knockmapi.String("feature-branch"),
+		Environment:            knockmapi.String("development"),
+		HideUncommittedChanges: knockmapi.Bool(true),
+		Limit:                  knockmapi.Int(0),
 	})
 	if err != nil {
 		var apierr *knockmapi.Error

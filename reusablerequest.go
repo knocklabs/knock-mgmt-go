@@ -43,7 +43,9 @@ func NewReusableRequestService(opts ...option.RequestOption) (r ReusableRequestS
 	return
 }
 
-// Retrieves a reusable request by its key.
+// Retrieves a reusable request by its key. Settings omit `url`, `body`, `headers`,
+// `query_params` and `signing_key` unless the token has the `workflows:manage`
+// permission in the environment.
 func (r *ReusableRequestService) Get(ctx context.Context, reusableRequestKey string, query ReusableRequestGetParams, opts ...option.RequestOption) (res *ReusableRequest, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if reusableRequestKey == "" {
@@ -55,7 +57,9 @@ func (r *ReusableRequestService) Get(ctx context.Context, reusableRequestKey str
 	return res, err
 }
 
-// Returns a paginated list of reusable requests for an environment.
+// Returns a paginated list of reusable requests for an environment. Settings omit
+// `url`, `body`, `headers`, `query_params` and `signing_key` unless the token has
+// the `workflows:manage` permission in the environment.
 func (r *ReusableRequestService) List(ctx context.Context, query ReusableRequestListParams, opts ...option.RequestOption) (res *pagination.EntriesCursor[ReusableRequest], err error) {
 	var raw *http.Response
 	opts = slices.Concat(r.Options, opts)
@@ -73,7 +77,9 @@ func (r *ReusableRequestService) List(ctx context.Context, query ReusableRequest
 	return res, nil
 }
 
-// Returns a paginated list of reusable requests for an environment.
+// Returns a paginated list of reusable requests for an environment. Settings omit
+// `url`, `body`, `headers`, `query_params` and `signing_key` unless the token has
+// the `workflows:manage` permission in the environment.
 func (r *ReusableRequestService) ListAutoPaging(ctx context.Context, query ReusableRequestListParams, opts ...option.RequestOption) *pagination.EntriesCursorAutoPager[ReusableRequest] {
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }

@@ -39,10 +39,11 @@ func TestTemplatePreviewWithOptionalParams(t *testing.T) {
 					LayoutKey:     knockmapi.String("default"),
 					PreContent:    knockmapi.String("pre_content"),
 				},
-				Subject:  "Hello {{ recipient.name }}",
-				HTMLBody: knockmapi.String("<p>Welcome!</p>"),
-				IsMjml:   knockmapi.Bool(true),
-				TextBody: knockmapi.String("Hello, {{ recipient.name }}! Welcome to {{ vars.app_name }} Get started here: {{ data.sign_in_url }}."),
+				Subject:     "Hello {{ recipient.name }}",
+				HTMLBody:    knockmapi.String("<p>Welcome!</p>"),
+				IsMjml:      knockmapi.Bool(true),
+				PreviewText: knockmapi.String("Get started with {{ vars.app_name }}"),
+				TextBody:    knockmapi.String("Hello, {{ recipient.name }}! Welcome to {{ vars.app_name }} Get started here: {{ data.sign_in_url }}."),
 				VisualBlocks: []knockmapi.EmailTemplateVisualBlockUnionParam{{
 					OfEmailMarkdownBlock: &knockmapi.EmailTemplateVisualBlockEmailMarkdownBlockParam{
 						Content: "# Hello, {{ recipient.name }}!\n\nWelcome to **{{ vars.app_name }}**. [Get started here]({{ data.sign_in_url }}).",

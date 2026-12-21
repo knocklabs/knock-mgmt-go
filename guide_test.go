@@ -35,6 +35,7 @@ func TestGuideGetWithOptionalParams(t *testing.T) {
 			Branch:                 knockmapi.String("feature-branch"),
 			Environment:            knockmapi.String("development"),
 			HideUncommittedChanges: knockmapi.Bool(true),
+			IncludeJsonSchema:      knockmapi.Bool(true),
 		},
 	)
 	if err != nil {
@@ -66,6 +67,7 @@ func TestGuideListWithOptionalParams(t *testing.T) {
 		Branch:                 knockmapi.String("feature-branch"),
 		Environment:            knockmapi.String("development"),
 		HideUncommittedChanges: knockmapi.Bool(true),
+		IncludeJsonSchema:      knockmapi.Bool(true),
 		Limit:                  knockmapi.Int(0),
 	})
 	if err != nil {
@@ -224,7 +226,14 @@ func TestGuideUpsertWithOptionalParams(t *testing.T) {
 					SchemaKey:        "tooltip",
 					SchemaSemver:     "1.0.0",
 					SchemaVariantKey: "default",
-					Name:             knockmapi.String("Welcome to the App"),
+					JsonSchema: map[string]any{
+						"additionalProperties": "bar",
+						"properties":           "bar",
+						"required":             "bar",
+						"title":                "bar",
+						"type":                 "bar",
+					},
+					Name: knockmapi.String("Welcome to the App"),
 					Values: map[string]any{
 						"text_field": "bar",
 					},
@@ -234,8 +243,12 @@ func TestGuideUpsertWithOptionalParams(t *testing.T) {
 					Pathname:  knockmapi.String("/dashboard/*"),
 					Search:    knockmapi.String("tab=settings"),
 				}},
-				ArchivedAt:  knockmapi.Time(time.Now()),
-				DeletedAt:   knockmapi.Time(time.Now()),
+				ActivationURLRules: []knockmapi.GuideActivationURLRuleParam{{
+					Argument:  "/dashboard",
+					Directive: knockmapi.GuideActivationURLRuleDirectiveAllow,
+					Operator:  knockmapi.GuideActivationURLRuleOperatorContains,
+					Variable:  knockmapi.GuideActivationURLRuleVariablePathname,
+				}},
 				Description: knockmapi.String("A guide to help users get started with the application"),
 				GuideAudienceConditions: knockmapi.ConditionGroupUnionParam{
 					OfConditionGroupAllMatch: &knockmapi.ConditionGroupAllMatchParam{
@@ -246,8 +259,10 @@ func TestGuideUpsertWithOptionalParams(t *testing.T) {
 						}},
 					},
 				},
-				Tags:              []string{"string"},
-				TargetAudienceKey: knockmapi.String("target_audience_key"),
+				ScopedPerTenant:             knockmapi.Bool(true),
+				Tags:                        []string{"string"},
+				TargetAudienceKey:           knockmapi.String("target_audience_key"),
+				TargetAudienceStrictTenancy: knockmapi.Bool(true),
 				TargetPropertyConditions: knockmapi.ConditionGroupUnionParam{
 					OfConditionGroupAllMatch: &knockmapi.ConditionGroupAllMatchParam{
 						All: []knockmapi.ConditionParam{{
@@ -301,7 +316,14 @@ func TestGuideValidateWithOptionalParams(t *testing.T) {
 					SchemaKey:        "tooltip",
 					SchemaSemver:     "1.0.0",
 					SchemaVariantKey: "default",
-					Name:             knockmapi.String("Welcome to the App"),
+					JsonSchema: map[string]any{
+						"additionalProperties": "bar",
+						"properties":           "bar",
+						"required":             "bar",
+						"title":                "bar",
+						"type":                 "bar",
+					},
+					Name: knockmapi.String("Welcome to the App"),
 					Values: map[string]any{
 						"text_field": "bar",
 					},
@@ -311,8 +333,12 @@ func TestGuideValidateWithOptionalParams(t *testing.T) {
 					Pathname:  knockmapi.String("/dashboard/*"),
 					Search:    knockmapi.String("tab=settings"),
 				}},
-				ArchivedAt:  knockmapi.Time(time.Now()),
-				DeletedAt:   knockmapi.Time(time.Now()),
+				ActivationURLRules: []knockmapi.GuideActivationURLRuleParam{{
+					Argument:  "/dashboard",
+					Directive: knockmapi.GuideActivationURLRuleDirectiveAllow,
+					Operator:  knockmapi.GuideActivationURLRuleOperatorContains,
+					Variable:  knockmapi.GuideActivationURLRuleVariablePathname,
+				}},
 				Description: knockmapi.String("A guide to help users get started with the application"),
 				GuideAudienceConditions: knockmapi.ConditionGroupUnionParam{
 					OfConditionGroupAllMatch: &knockmapi.ConditionGroupAllMatchParam{
@@ -323,8 +349,10 @@ func TestGuideValidateWithOptionalParams(t *testing.T) {
 						}},
 					},
 				},
-				Tags:              []string{"string"},
-				TargetAudienceKey: knockmapi.String("target_audience_key"),
+				ScopedPerTenant:             knockmapi.Bool(true),
+				Tags:                        []string{"string"},
+				TargetAudienceKey:           knockmapi.String("target_audience_key"),
+				TargetAudienceStrictTenancy: knockmapi.Bool(true),
 				TargetPropertyConditions: knockmapi.ConditionGroupUnionParam{
 					OfConditionGroupAllMatch: &knockmapi.ConditionGroupAllMatchParam{
 						All: []knockmapi.ConditionParam{{

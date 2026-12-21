@@ -178,9 +178,12 @@ func TestDataSourceListSourcesWithOptionalParams(t *testing.T) {
 		option.WithServiceToken("My Service Token"),
 	)
 	_, err := client.DataSources.ListSources(context.TODO(), knockmapi.DataSourceListSourcesParams{
+		After:       knockmapi.String("after"),
 		Annotate:    knockmapi.Bool(true),
+		Before:      knockmapi.String("before"),
 		Environment: knockmapi.String("development"),
 		Include:     []string{"environment_settings"},
+		Limit:       knockmapi.Int(0),
 	})
 	if err != nil {
 		var apierr *knockmapi.Error

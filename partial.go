@@ -192,7 +192,7 @@ type Partial struct {
 	// The partial content.
 	Content string `json:"content" api:"required"`
 	// The timestamp of when the partial was created.
-	InsertedAt time.Time `json:"inserted_at" api:"required" format:"date-time"`
+	CreatedAt time.Time `json:"created_at" api:"required" format:"date-time"`
 	// The unique key string for the partial object. Must be at minimum 3 characters
 	// and at maximum 255 characters in length. Must be in the format of ^[a-z0-9_-]+$.
 	Key string `json:"key" api:"required"`
@@ -215,13 +215,18 @@ type Partial struct {
 	IconName string `json:"icon_name"`
 	// The field types available for the partial.
 	InputSchema []PartialInputSchemaUnion `json:"input_schema"`
+	// The SHA hash of the partial data.
+	Sha string `json:"sha"`
+	// Tags to organize the partial internally within your account, for example by team
+	// or product area.
+	Tags []string `json:"tags"`
 	// Indicates whether the partial can be used in the visual editor. Only applies to
 	// HTML partials.
 	VisualBlockEnabled bool `json:"visual_block_enabled"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Content            respjson.Field
-		InsertedAt         respjson.Field
+		CreatedAt          respjson.Field
 		Key                respjson.Field
 		Name               respjson.Field
 		Type               respjson.Field
@@ -231,6 +236,8 @@ type Partial struct {
 		Environment        respjson.Field
 		IconName           respjson.Field
 		InputSchema        respjson.Field
+		Sha                respjson.Field
+		Tags               respjson.Field
 		VisualBlockEnabled respjson.Field
 		ExtraFields        map[string]respjson.Field
 		raw                string
@@ -507,6 +514,9 @@ type PartialRequestParam struct {
 	VisualBlockEnabled param.Opt[bool] `json:"visual_block_enabled,omitzero"`
 	// The field types available for the partial.
 	InputSchema []PartialRequestInputSchemaUnionParam `json:"input_schema,omitzero"`
+	// Tags to organize the partial internally within your account, for example by team
+	// or product area.
+	Tags []string `json:"tags,omitzero"`
 	paramObj
 }
 

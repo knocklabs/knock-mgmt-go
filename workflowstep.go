@@ -112,15 +112,17 @@ const (
 // Use the methods beginning with 'As' to cast the union to one of its variants.
 type WorkflowStepPreviewTemplateResponseTemplateUnion struct {
 	// This field is a union of [EmailTemplateSettings], [PushTemplateSettings],
-	// [SMSTemplateSettings]
+	// [ChatTemplateSettings], [SMSTemplateSettings]
 	Settings WorkflowStepPreviewTemplateResponseTemplateUnionSettings `json:"settings"`
 	// This field is from variant [EmailTemplate].
 	Subject string `json:"subject"`
 	// This field is from variant [EmailTemplate].
 	HTMLBody string `json:"html_body"`
 	// This field is from variant [EmailTemplate].
-	IsMjml   bool   `json:"is_mjml"`
-	TextBody string `json:"text_body"`
+	IsMjml bool `json:"is_mjml"`
+	// This field is from variant [EmailTemplate].
+	PreviewText string `json:"preview_text"`
+	TextBody    string `json:"text_body"`
 	// This field is from variant [EmailTemplate].
 	VisualBlocks []EmailTemplateVisualBlockUnion `json:"visual_blocks"`
 	MarkdownBody string                          `json:"markdown_body"`
@@ -149,6 +151,7 @@ type WorkflowStepPreviewTemplateResponseTemplateUnion struct {
 		Subject       respjson.Field
 		HTMLBody      respjson.Field
 		IsMjml        respjson.Field
+		PreviewText   respjson.Field
 		TextBody      respjson.Field
 		VisualBlocks  respjson.Field
 		MarkdownBody  respjson.Field
@@ -220,16 +223,19 @@ type WorkflowStepPreviewTemplateResponseTemplateUnionSettings struct {
 	// This field is from variant [PushTemplateSettings].
 	DeliveryType     string `json:"delivery_type"`
 	PayloadOverrides string `json:"payload_overrides"`
+	// This field is from variant [ChatTemplateSettings].
+	RecipientConnection string `json:"recipient_connection"`
 	// This field is from variant [SMSTemplateSettings].
 	ToNumber string `json:"to_number"`
 	JSON     struct {
-		AttachmentKey    respjson.Field
-		LayoutKey        respjson.Field
-		PreContent       respjson.Field
-		DeliveryType     respjson.Field
-		PayloadOverrides respjson.Field
-		ToNumber         respjson.Field
-		raw              string
+		AttachmentKey       respjson.Field
+		LayoutKey           respjson.Field
+		PreContent          respjson.Field
+		DeliveryType        respjson.Field
+		PayloadOverrides    respjson.Field
+		RecipientConnection respjson.Field
+		ToNumber            respjson.Field
+		raw                 string
 	} `json:"-"`
 }
 

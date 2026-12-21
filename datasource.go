@@ -130,7 +130,7 @@ func (r *DataSourceService) ListProviders(ctx context.Context, opts ...option.Re
 	return res, err
 }
 
-// Returns connected sources for the project.
+// Returns a paginated list of connected sources for the project.
 func (r *DataSourceService) ListSources(ctx context.Context, query DataSourceListSourcesParams, opts ...option.RequestOption) (res *SourcesResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	path := "v1/sources"
@@ -329,6 +329,9 @@ type SourceEventActionMapping struct {
 	IsDeleted bool `json:"is_deleted" api:"required"`
 	// The timestamp of when the mapping was last updated.
 	UpdatedAt time.Time `json:"updated_at" api:"required" format:"date-time"`
+	// The ID of the mapping. Pass it back in an upsert to update this mapping instead
+	// of adding a new one.
+	ID string `json:"id" format:"uuid"`
 	// The action-specific parameters for the mapping.
 	ActionParameters map[string]any `json:"action_parameters" api:"nullable"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -339,6 +342,7 @@ type SourceEventActionMapping struct {
 		EventType        respjson.Field
 		IsDeleted        respjson.Field
 		UpdatedAt        respjson.Field
+		ID               respjson.Field
 		ActionParameters respjson.Field
 		ExtraFields      map[string]respjson.Field
 		raw              string
@@ -1101,9 +1105,12 @@ func (r *SourceStatusResponseMappingsRequiringCommit) UnmarshalJSON(data []byte)
 type SourcesResponse struct {
 	// Sources.
 	Entries []SourcesResponseEntry `json:"entries" api:"required"`
+	// The information about a paginated result.
+	PageInfo shared.PageInfo `json:"page_info" api:"required"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
 	JSON struct {
 		Entries     respjson.Field
+		PageInfo    respjson.Field
 		ExtraFields map[string]respjson.Field
 		raw         string
 	} `json:"-"`
@@ -1246,10 +1253,16 @@ func (r DataSourceListLogsParams) URLQuery() (v url.Values, err error) {
 }
 
 type DataSourceListSourcesParams struct {
+	// The cursor to fetch entries after.
+	After param.Opt[string] `query:"after,omitzero" json:"-"`
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
+	// The cursor to fetch entries before.
+	Before param.Opt[string] `query:"before,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The number of entries to fetch per-page.
+	Limit param.Opt[int64] `query:"limit,omitzero" json:"-"`
 	// Associated resources to include in each source. Accepts `environment_settings`.
 	//
 	// Any of "environment_settings".
