@@ -7311,7 +7311,10 @@ type WorkflowRunParams struct {
 	// A list of recipients to run the workflow for. Supports user IDs, object
 	// references, or inline identify user objects (id + optional email/name).
 	Recipients []WorkflowRunParamsRecipientUnion `json:"recipients,omitzero" api:"required"`
-	// A key to cancel the workflow run.
+	// A key to cancel the workflow run while it is paused. Cancelling uses the
+	// committed workflow, so the workflow must be committed and active in the
+	// environment. See
+	// [canceling workflows](https://docs.knock.app/send-notifications/canceling-workflows).
 	CancellationKey param.Opt[string] `json:"cancellation_key,omitzero"`
 	// The id of a message-sending channel step to run on its own. Prefer `step_ref`,
 	// which takes priority when both are set. Guide steps, legacy in-app steps, and
