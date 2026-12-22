@@ -78,6 +78,69 @@ func (r *EmailLayoutService) ListAutoPaging(ctx context.Context, query EmailLayo
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
 
+// Archives an email layout by key across all environments, not only the one in the
+// request. The token needs the `email_layouts:manage` permission in every
+// environment that holds a copy of the layout.
+//
+// Archiving renames the layout's key in every environment, so a new layout can use
+// the key. Restore it with the unarchive endpoint, using its original key.
+//
+// Returns a 422 with the code `email_layout_is_default` while the layout is the
+// default layout in any environment. Set another layout as the default there
+// first. Returns a 422 with the code `email_layout_in_use` while a workflow or an
+// unsent broadcast in any environment uses the layout. Remove it from them first.
+// Returns a 404 when no live layout has the key, including when it's already
+// archived.
+func (r *EmailLayoutService) Delete(ctx context.Context, emailLayoutKey string, body EmailLayoutDeleteParams, opts ...option.RequestOption) (res *EmailLayoutDeleteResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if emailLayoutKey == "" {
+		err = errors.New("missing required email_layout_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/email_layouts/%s", emailLayoutKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, body, &res, opts...)
+	return res, err
+}
+
+// Makes an email layout the default layout of a given environment or branch, in
+// place of the current default. Email steps without a layout of their own use the
+// default layout.
+//
+// The default is set per environment and takes effect right away. It isn't part of
+// the layout's versions, so there's nothing to commit. When the layout is next
+// promoted, the destination environment takes its default setting.
+//
+// Returns the email layout unchanged when it's already the default. Returns a 422
+// when the layout can't be changed in the environment.
+func (r *EmailLayoutService) Default(ctx context.Context, emailLayoutKey string, body EmailLayoutDefaultParams, opts ...option.RequestOption) (res *EmailLayoutDefaultResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if emailLayoutKey == "" {
+		err = errors.New("missing required email_layout_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/email_layouts/%s/default", emailLayoutKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
+// Discards the uncommitted changes to an email layout in a given environment or
+// branch, returning it to its last committed version. Other environments aren't
+// changed.
+//
+// Returns the email layout unchanged when it has no uncommitted changes. Returns a
+// 422 when the layout has never been committed, or can't be changed in the
+// environment.
+func (r *EmailLayoutService) Discard(ctx context.Context, emailLayoutKey string, body EmailLayoutDiscardParams, opts ...option.RequestOption) (res *EmailLayoutDiscardResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if emailLayoutKey == "" {
+		err = errors.New("missing required email_layout_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/email_layouts/%s/discard", emailLayoutKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
 // Renders an email layout preview, without requiring a layout to be persisted
 // within Knock. This is useful for previewing layouts in isolation, before saving
 // them.
@@ -85,6 +148,28 @@ func (r *EmailLayoutService) Preview(ctx context.Context, params EmailLayoutPrev
 	opts = slices.Concat(r.Options, opts)
 	path := "v1/email_layouts/preview"
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPost, path, params, &res, opts...)
+	return res, err
+}
+
+// Restores an archived email layout by its original key, with every copy archived
+// alongside it in other environments. The token needs the `email_layouts:manage`
+// permission in every environment that holds a copy of the archived layout.
+//
+// When the key was archived more than once, the most recent archive in the
+// environment is restored. A copy that was the default layout stays the default,
+// unless its environment has another default now.
+//
+// Returns a 404 when the key isn't archived in the environment, including when an
+// earlier or concurrent request already restored it. Returns a 422 with the code
+// `key_in_use` when a live email layout uses the key.
+func (r *EmailLayoutService) Unarchive(ctx context.Context, emailLayoutKey string, body EmailLayoutUnarchiveParams, opts ...option.RequestOption) (res *EmailLayoutUnarchiveResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if emailLayoutKey == "" {
+		err = errors.New("missing required email_layout_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/email_layouts/%s/unarchive", emailLayoutKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
 	return res, err
 }
 
@@ -327,6 +412,60 @@ func (r *EmailLayoutRequestFooterLinkParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// The response from archiving an email layout.
+type EmailLayoutDeleteResponse struct {
+	// The result of the archive operation.
+	Result string `json:"result" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Result      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r EmailLayoutDeleteResponse) RawJSON() string { return r.JSON.raw }
+func (r *EmailLayoutDeleteResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the EmailLayout response under the `email_layout` key.
+type EmailLayoutDefaultResponse struct {
+	// A versioned email layout used within an environment.
+	EmailLayout EmailLayout `json:"email_layout" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EmailLayout respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r EmailLayoutDefaultResponse) RawJSON() string { return r.JSON.raw }
+func (r *EmailLayoutDefaultResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the EmailLayout response under the `email_layout` key.
+type EmailLayoutDiscardResponse struct {
+	// A versioned email layout used within an environment.
+	EmailLayout EmailLayout `json:"email_layout" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EmailLayout respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r EmailLayoutDiscardResponse) RawJSON() string { return r.JSON.raw }
+func (r *EmailLayoutDiscardResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // A response to an email layout preview request.
 type EmailLayoutPreviewResponse struct {
 	// The result of the preview.
@@ -403,6 +542,24 @@ type EmailLayoutPreviewResponseLayout struct {
 // Returns the unmodified JSON received from the API
 func (r EmailLayoutPreviewResponseLayout) RawJSON() string { return r.JSON.raw }
 func (r *EmailLayoutPreviewResponseLayout) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the EmailLayout response under the `email_layout` key.
+type EmailLayoutUnarchiveResponse struct {
+	// A versioned email layout used within an environment.
+	EmailLayout EmailLayout `json:"email_layout" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EmailLayout respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r EmailLayoutUnarchiveResponse) RawJSON() string { return r.JSON.raw }
+func (r *EmailLayoutUnarchiveResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
@@ -494,6 +651,59 @@ func (r EmailLayoutListParams) URLQuery() (v url.Values, err error) {
 	})
 }
 
+type EmailLayoutDeleteParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [EmailLayoutDeleteParams]'s query parameters as
+// `url.Values`.
+func (r EmailLayoutDeleteParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type EmailLayoutDefaultParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [EmailLayoutDefaultParams]'s query parameters as
+// `url.Values`.
+func (r EmailLayoutDefaultParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type EmailLayoutDiscardParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [EmailLayoutDiscardParams]'s query parameters as
+// `url.Values`.
+func (r EmailLayoutDiscardParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
 type EmailLayoutPreviewParams struct {
 	// A request to update or create an email layout.
 	EmailLayout EmailLayoutRequestParam `json:"email_layout,omitzero" api:"required"`
@@ -554,6 +764,21 @@ func (r EmailLayoutPreviewParamsWorkflow) MarshalJSON() (data []byte, err error)
 }
 func (r *EmailLayoutPreviewParamsWorkflow) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+type EmailLayoutUnarchiveParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [EmailLayoutUnarchiveParams]'s query parameters as
+// `url.Values`.
+func (r EmailLayoutUnarchiveParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
 }
 
 type EmailLayoutUpsertParams struct {
