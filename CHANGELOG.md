@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.20.0](https://github.com/knocklabs/knock-mgmt-go/compare/v0.19.0...v0.20.0) (2026-12-23)
+
+
+### Features
+
+* Archive, unarchive, set default, and discard changes for email layouts (v0.1.1860) ([241f84c](https://github.com/knocklabs/knock-mgmt-go/commit/241f84cdbd2cf206c243d6602de39020d7d80628))
+* List warehouse sync runs can now return the system_issue status (v0.1.1863) ([11b1f98](https://github.com/knocklabs/knock-mgmt-go/commit/11b1f98ba5e7f3cb193180c14f91f2d970f30162))
+* update mapi spec to v0.1.1861 ([0057ac2](https://github.com/knocklabs/knock-mgmt-go/commit/0057ac26be5fb823f35b17484e21723a5420f4e8))
+* update mapi spec to v0.1.1865 ([ba5875e](https://github.com/knocklabs/knock-mgmt-go/commit/ba5875e8dc7d7954e5ee11a3f3e6dc5bcf493085))
+
 ## [0.19.0](https://github.com/knocklabs/knock-mgmt-go/compare/v0.18.0...v0.19.0) (2026-12-21)
 
 
