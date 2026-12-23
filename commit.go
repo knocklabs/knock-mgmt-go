@@ -112,8 +112,10 @@ func (r *CommitService) PromoteOne(ctx context.Context, id string, opts ...optio
 // the resource that matches its version before the commit, and returns that new
 // commit. Uncommitted changes to the resource are discarded.
 //
-// Most resources can only be reverted in the development environment or a branch,
-// unless writes are allowed in every environment.
+// When all environments are writeable, resources can only be reverted in their
+// origin environment or a branch of it.
+//
+// Otherwise, resources can only be reverted in development or branches.
 func (r *CommitService) Revert(ctx context.Context, id string, body CommitRevertParams, opts ...option.RequestOption) (res *CommitRevertResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if id == "" {
