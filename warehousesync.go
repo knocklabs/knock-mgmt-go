@@ -726,10 +726,12 @@ type WarehouseSyncListRunsResponseEntry struct {
 	// The ID of the run.
 	ID string `json:"id" api:"required"`
 	// The status of the run. A run is `did_not_finish` when it never reported an end
-	// and a later run has started since. That status changes if the run ends later.
+	// and a later run has started since. That status changes if the run ends later. A
+	// run is `system_issue` when a problem on Knock's side stopped it. The next run
+	// picks up the changes it missed.
 	//
 	// Any of "running", "completed", "completed_with_errors", "failed",
-	// "did_not_finish".
+	// "did_not_finish", "system_issue".
 	Status string `json:"status" api:"required"`
 	// When the run ended.
 	EndedAt time.Time `json:"ended_at" api:"nullable" format:"date-time"`
