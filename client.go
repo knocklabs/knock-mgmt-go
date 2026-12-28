@@ -33,7 +33,8 @@ type Client struct {
 	// available for your in-app notifications.
 	MessageTypes MessageTypeService
 	// Resources for managing your Knock account.
-	Auth          AuthService
+	Auth AuthService
+	// API keys authenticate requests to the Knock API in an environment.
 	APIKeys       APIKeyService
 	ChannelGroups ChannelGroupService
 	Channels      ChannelService
@@ -86,6 +87,12 @@ type Client struct {
 	// Guides let you define in-app guides that can be displayed to users based on
 	// priority and other conditions.
 	GuideGroups GuideGroupService
+	// Domains are custom hostnames an account uses in place of Knock's, such as for
+	// the hosted preference center.
+	Domains DomainService
+	// Signing keys are used to sign user tokens for an environment when enhanced
+	// security mode is enabled.
+	SigningKeys SigningKeyService
 }
 
 // DefaultClientOptions read from the environment (KNOCK_SERVICE_TOKEN,
@@ -153,6 +160,8 @@ func NewClient(opts ...option.RequestOption) (r Client) {
 	r.Feedback = NewFeedbackService(opts...)
 	r.ChannelProviders = NewChannelProviderService(opts...)
 	r.GuideGroups = NewGuideGroupService(opts...)
+	r.Domains = NewDomainService(opts...)
+	r.SigningKeys = NewSigningKeyService(opts...)
 
 	return
 }

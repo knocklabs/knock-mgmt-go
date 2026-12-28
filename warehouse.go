@@ -4,6 +4,7 @@ package knockmapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -57,12 +58,12 @@ func (r *WarehouseService) Get(ctx context.Context, warehouseKey string, query W
 // belongs to the project and is shared by every environment. Its `type` can't
 // change after it's created. Connection fields left out keep their current values.
 //
-// A Postgres `password` or a Databricks `client_secret` is write-only: Knock
-// passes it to the warehouse service and never stores or returns it. Send it again
-// with any change to the connection. A save with a secret tests the connection
-// before returning. Otherwise, the connection is tested in the background. Either
-// way, check `connection_status` for the result, since a failed connection still
-// saves.
+// A Postgres `password`, Databricks `client_secret`, or BigQuery
+// `service_account_key` is write-only. Knock passes it to the warehouse service.
+// Send it again when changing the connection. A save with a secret tests the
+// connection before returning. Otherwise, the connection is tested in the
+// background. Either way, check `connection_status` for the result, since a failed
+// connection still saves.
 //
 // Requires permission to manage extensions. On an account that restricts
 // production changes, a warehouse a production sync reads from can't be changed
@@ -121,8 +122,8 @@ func (r *WarehouseService) Delete(ctx context.Context, warehouseKey string, body
 
 // Tests the warehouse's connection now, such as after installing its public key in
 // the warehouse. Returns the warehouse with the result in `connection_status`,
-// `connection_error`, and `last_tested_at`. A Postgres or Databricks connection
-// whose last save failed needs its secret again, so upsert it instead.
+// `connection_error`, and `last_tested_at`. A connection whose last credential
+// save failed needs its secret again, so upsert it instead.
 func (r *WarehouseService) Test(ctx context.Context, warehouseKey string, body WarehouseTestParams, opts ...option.RequestOption) (res *WarehouseTestResponse, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if warehouseKey == "" {
@@ -157,12 +158,9 @@ type Warehouse struct {
 	// The error from the last connection test, with a `code` and a `message`. Null
 	// when the last test passed.
 	ConnectionError map[string]any `json:"connection_error" api:"nullable"`
-	// How Knock connects to the warehouse. The fields depend on the warehouse type,
-	// such as `host`, `port`, `database`, and `username`, or `project_id`, `region`,
-	// and `service_account_email` for BigQuery. Secrets are never returned: a Postgres
-	// warehouse has `password_set` and a Databricks warehouse has `client_secret_set`
-	// instead, true once Knock has the secret for the saved connection.
-	ConnectionSettings map[string]any `json:"connection_settings" api:"nullable"`
+	// The saved connection settings for the warehouse type. Secrets are never
+	// returned.
+	ConnectionSettings WarehouseConnectionSettingsUnion `json:"connection_settings" api:"nullable"`
 	// When the connection was last tested.
 	LastTestedAt time.Time `json:"last_tested_at" api:"nullable" format:"date-time"`
 	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
@@ -209,6 +207,294 @@ const (
 	WarehouseTypeBigquery   WarehouseType = "bigquery"
 	WarehouseTypeDatabricks WarehouseType = "databricks"
 )
+
+// WarehouseConnectionSettingsUnion contains all possible properties and values
+// from [WarehouseConnectionSettingsRedshiftConnectionSettings],
+// [WarehouseConnectionSettingsSnowflakeConnectionSettings],
+// [WarehouseConnectionSettingsPostgresConnectionSettings],
+// [WarehouseConnectionSettingsBigQueryConnectionSettings],
+// [WarehouseConnectionSettingsDatabricksConnectionSettings].
+//
+// Use the methods beginning with 'As' to cast the union to one of its variants.
+type WarehouseConnectionSettingsUnion struct {
+	// This field is from variant
+	// [WarehouseConnectionSettingsRedshiftConnectionSettings].
+	ClusterIdentifier string `json:"cluster_identifier"`
+	Database          string `json:"database"`
+	Host              string `json:"host"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsRedshiftConnectionSettings].
+	IamRoleArn        string `json:"iam_role_arn"`
+	Port              int64  `json:"port"`
+	Region            string `json:"region"`
+	Username          string `json:"username"`
+	SSHPublicKey      string `json:"ssh_public_key"`
+	SSHTunnelHost     string `json:"ssh_tunnel_host"`
+	SSHTunnelPort     int64  `json:"ssh_tunnel_port"`
+	SSHTunnelUsername string `json:"ssh_tunnel_username"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsSnowflakeConnectionSettings].
+	PublicKey string `json:"public_key"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsPostgresConnectionSettings].
+	PasswordSet bool `json:"password_set"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsBigQueryConnectionSettings].
+	ProjectID string `json:"project_id"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsBigQueryConnectionSettings].
+	ServiceAccountEmail string `json:"service_account_email"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsBigQueryConnectionSettings].
+	ServiceAccountKeySet bool `json:"service_account_key_set"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsDatabricksConnectionSettings].
+	Catalog string `json:"catalog"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsDatabricksConnectionSettings].
+	ClientID string `json:"client_id"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsDatabricksConnectionSettings].
+	ClientSecretSet bool `json:"client_secret_set"`
+	// This field is from variant
+	// [WarehouseConnectionSettingsDatabricksConnectionSettings].
+	HTTPPath string `json:"http_path"`
+	JSON     struct {
+		ClusterIdentifier    respjson.Field
+		Database             respjson.Field
+		Host                 respjson.Field
+		IamRoleArn           respjson.Field
+		Port                 respjson.Field
+		Region               respjson.Field
+		Username             respjson.Field
+		SSHPublicKey         respjson.Field
+		SSHTunnelHost        respjson.Field
+		SSHTunnelPort        respjson.Field
+		SSHTunnelUsername    respjson.Field
+		PublicKey            respjson.Field
+		PasswordSet          respjson.Field
+		ProjectID            respjson.Field
+		ServiceAccountEmail  respjson.Field
+		ServiceAccountKeySet respjson.Field
+		Catalog              respjson.Field
+		ClientID             respjson.Field
+		ClientSecretSet      respjson.Field
+		HTTPPath             respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+func (u WarehouseConnectionSettingsUnion) AsRedshiftConnectionSettings() (v WarehouseConnectionSettingsRedshiftConnectionSettings) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WarehouseConnectionSettingsUnion) AsSnowflakeConnectionSettings() (v WarehouseConnectionSettingsSnowflakeConnectionSettings) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WarehouseConnectionSettingsUnion) AsPostgresConnectionSettings() (v WarehouseConnectionSettingsPostgresConnectionSettings) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WarehouseConnectionSettingsUnion) AsBigQueryConnectionSettings() (v WarehouseConnectionSettingsBigQueryConnectionSettings) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+func (u WarehouseConnectionSettingsUnion) AsDatabricksConnectionSettings() (v WarehouseConnectionSettingsDatabricksConnectionSettings) {
+	apijson.UnmarshalRoot(json.RawMessage(u.JSON.raw), &v)
+	return
+}
+
+// Returns the unmodified JSON received from the API
+func (u WarehouseConnectionSettingsUnion) RawJSON() string { return u.JSON.raw }
+
+func (r *WarehouseConnectionSettingsUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Saved Redshift connection settings.
+type WarehouseConnectionSettingsRedshiftConnectionSettings struct {
+	// The Redshift cluster identifier.
+	ClusterIdentifier string `json:"cluster_identifier" api:"required"`
+	// The database to read from.
+	Database string `json:"database" api:"required"`
+	// The warehouse hostname.
+	Host string `json:"host" api:"required"`
+	// The AWS IAM role to assume.
+	IamRoleArn string `json:"iam_role_arn" api:"required"`
+	// The connection port.
+	Port int64 `json:"port" api:"required"`
+	// The AWS region of the cluster.
+	Region string `json:"region" api:"required"`
+	// The database user.
+	Username string `json:"username" api:"required"`
+	// The public key to install on the SSH host. Knock generates one if omitted.
+	SSHPublicKey string `json:"ssh_public_key"`
+	// The SSH tunnel hostname.
+	SSHTunnelHost string `json:"ssh_tunnel_host"`
+	// The SSH tunnel port.
+	SSHTunnelPort int64 `json:"ssh_tunnel_port"`
+	// The SSH tunnel user.
+	SSHTunnelUsername string `json:"ssh_tunnel_username"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ClusterIdentifier respjson.Field
+		Database          respjson.Field
+		Host              respjson.Field
+		IamRoleArn        respjson.Field
+		Port              respjson.Field
+		Region            respjson.Field
+		Username          respjson.Field
+		SSHPublicKey      respjson.Field
+		SSHTunnelHost     respjson.Field
+		SSHTunnelPort     respjson.Field
+		SSHTunnelUsername respjson.Field
+		ExtraFields       map[string]respjson.Field
+		raw               string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseConnectionSettingsRedshiftConnectionSettings) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseConnectionSettingsRedshiftConnectionSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Saved Snowflake connection settings.
+type WarehouseConnectionSettingsSnowflakeConnectionSettings struct {
+	// The database to read from.
+	Database string `json:"database" api:"required"`
+	// The warehouse hostname.
+	Host string `json:"host" api:"required"`
+	// The connection port.
+	Port int64 `json:"port" api:"required"`
+	// The database user.
+	Username string `json:"username" api:"required"`
+	// The public key to install in Snowflake. Knock generates one if omitted.
+	PublicKey string `json:"public_key"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Database    respjson.Field
+		Host        respjson.Field
+		Port        respjson.Field
+		Username    respjson.Field
+		PublicKey   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseConnectionSettingsSnowflakeConnectionSettings) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseConnectionSettingsSnowflakeConnectionSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Saved Postgres connection settings.
+type WarehouseConnectionSettingsPostgresConnectionSettings struct {
+	// The database to read from.
+	Database string `json:"database" api:"required"`
+	// The warehouse hostname.
+	Host string `json:"host" api:"required"`
+	// Whether the Postgres password is set.
+	PasswordSet bool `json:"password_set" api:"required"`
+	// The connection port.
+	Port int64 `json:"port" api:"required"`
+	// The database user.
+	Username string `json:"username" api:"required"`
+	// The public key to install on the SSH host. Knock generates one if omitted.
+	SSHPublicKey string `json:"ssh_public_key"`
+	// The SSH tunnel hostname.
+	SSHTunnelHost string `json:"ssh_tunnel_host"`
+	// The SSH tunnel port.
+	SSHTunnelPort int64 `json:"ssh_tunnel_port"`
+	// The SSH tunnel user.
+	SSHTunnelUsername string `json:"ssh_tunnel_username"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Database          respjson.Field
+		Host              respjson.Field
+		PasswordSet       respjson.Field
+		Port              respjson.Field
+		Username          respjson.Field
+		SSHPublicKey      respjson.Field
+		SSHTunnelHost     respjson.Field
+		SSHTunnelPort     respjson.Field
+		SSHTunnelUsername respjson.Field
+		ExtraFields       map[string]respjson.Field
+		raw               string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseConnectionSettingsPostgresConnectionSettings) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseConnectionSettingsPostgresConnectionSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Saved BigQuery connection settings.
+type WarehouseConnectionSettingsBigQueryConnectionSettings struct {
+	// The Google Cloud project ID.
+	ProjectID string `json:"project_id" api:"required"`
+	// The BigQuery dataset location.
+	Region string `json:"region" api:"required"`
+	// The Google service account email.
+	ServiceAccountEmail string `json:"service_account_email" api:"required"`
+	// Whether a service account JSON key has been set.
+	ServiceAccountKeySet bool `json:"service_account_key_set" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ProjectID            respjson.Field
+		Region               respjson.Field
+		ServiceAccountEmail  respjson.Field
+		ServiceAccountKeySet respjson.Field
+		ExtraFields          map[string]respjson.Field
+		raw                  string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseConnectionSettingsBigQueryConnectionSettings) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseConnectionSettingsBigQueryConnectionSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Saved Databricks connection settings.
+type WarehouseConnectionSettingsDatabricksConnectionSettings struct {
+	// The catalog to read from.
+	Catalog string `json:"catalog" api:"required"`
+	// The service principal client ID.
+	ClientID string `json:"client_id" api:"required"`
+	// Whether the Databricks client secret is set.
+	ClientSecretSet bool `json:"client_secret_set" api:"required"`
+	// The warehouse hostname.
+	Host string `json:"host" api:"required"`
+	// The SQL warehouse HTTP path.
+	HTTPPath string `json:"http_path" api:"required"`
+	// The connection port.
+	Port int64 `json:"port" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Catalog         respjson.Field
+		ClientID        respjson.Field
+		ClientSecretSet respjson.Field
+		Host            respjson.Field
+		HTTPPath        respjson.Field
+		Port            respjson.Field
+		ExtraFields     map[string]respjson.Field
+		raw             string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WarehouseConnectionSettingsDatabricksConnectionSettings) RawJSON() string { return r.JSON.raw }
+func (r *WarehouseConnectionSettingsDatabricksConnectionSettings) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
 
 // Wraps the Warehouse response under the `warehouse` key.
 type WarehouseUpdateResponse struct {
@@ -314,19 +600,9 @@ func (r WarehouseUpdateParams) URLQuery() (v url.Values, err error) {
 type WarehouseUpdateParamsWarehouse struct {
 	// The name of the warehouse.
 	Name param.Opt[string] `json:"name,omitzero"`
-	// How Knock connects to the warehouse. The fields depend on the type. Redshift:
-	// `host`, `port`, `database`, `username`, `cluster_identifier`, `region`, and
-	// `iam_role_arn`, with optional `ssh_tunnel_host`, `ssh_tunnel_port`,
-	// `ssh_tunnel_username`, and `ssh_public_key`. Snowflake: `host`, `port`,
-	// `database`, `username`, and an optional `public_key`. Postgres: `host`, `port`,
-	// `database`, `username`, and `password`, with the same optional SSH tunnel fields
-	// as Redshift. BigQuery: `project_id`, `region`, and `service_account_email`.
-	// Databricks: `host`, `port`, `http_path`, `catalog`, `client_id`, and
-	// `client_secret`. Left out, Knock generates the Snowflake `public_key`, or the
-	// `ssh_public_key` for an SSH tunnel, and returns it for you to install. The
-	// `password` and `client_secret` are write-only, and needed again with any change
-	// to the connection. Fields left out keep their current values.
-	ConnectionSettings map[string]any `json:"connection_settings,omitzero"`
+	// Connection settings for the warehouse type. Omitted fields keep their current
+	// values.
+	ConnectionSettings WarehouseUpdateParamsWarehouseConnectionSettingsUnion `json:"connection_settings,omitzero"`
 	// The type of data warehouse.
 	//
 	// Any of "redshift", "snowflake", "postgres", "bigquery", "databricks".
@@ -346,6 +622,371 @@ func init() {
 	apijson.RegisterFieldValidator[WarehouseUpdateParamsWarehouse](
 		"type", "redshift", "snowflake", "postgres", "bigquery", "databricks",
 	)
+}
+
+// Only one field can be non-zero.
+//
+// Use [param.IsOmitted] to confirm if a field is set.
+type WarehouseUpdateParamsWarehouseConnectionSettingsUnion struct {
+	OfRedshiftConnectionSettingsRequest   *WarehouseUpdateParamsWarehouseConnectionSettingsRedshiftConnectionSettingsRequest   `json:",omitzero,inline"`
+	OfSnowflakeConnectionSettingsRequest  *WarehouseUpdateParamsWarehouseConnectionSettingsSnowflakeConnectionSettingsRequest  `json:",omitzero,inline"`
+	OfPostgresConnectionSettingsRequest   *WarehouseUpdateParamsWarehouseConnectionSettingsPostgresConnectionSettingsRequest   `json:",omitzero,inline"`
+	OfBigQueryConnectionSettingsRequest   *WarehouseUpdateParamsWarehouseConnectionSettingsBigQueryConnectionSettingsRequest   `json:",omitzero,inline"`
+	OfDatabricksConnectionSettingsRequest *WarehouseUpdateParamsWarehouseConnectionSettingsDatabricksConnectionSettingsRequest `json:",omitzero,inline"`
+	paramUnion
+}
+
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) MarshalJSON() ([]byte, error) {
+	return param.MarshalUnion(u, u.OfRedshiftConnectionSettingsRequest,
+		u.OfSnowflakeConnectionSettingsRequest,
+		u.OfPostgresConnectionSettingsRequest,
+		u.OfBigQueryConnectionSettingsRequest,
+		u.OfDatabricksConnectionSettingsRequest)
+}
+func (u *WarehouseUpdateParamsWarehouseConnectionSettingsUnion) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, u)
+}
+
+func (u *WarehouseUpdateParamsWarehouseConnectionSettingsUnion) asAny() any {
+	if !param.IsOmitted(u.OfRedshiftConnectionSettingsRequest) {
+		return u.OfRedshiftConnectionSettingsRequest
+	} else if !param.IsOmitted(u.OfSnowflakeConnectionSettingsRequest) {
+		return u.OfSnowflakeConnectionSettingsRequest
+	} else if !param.IsOmitted(u.OfPostgresConnectionSettingsRequest) {
+		return u.OfPostgresConnectionSettingsRequest
+	} else if !param.IsOmitted(u.OfBigQueryConnectionSettingsRequest) {
+		return u.OfBigQueryConnectionSettingsRequest
+	} else if !param.IsOmitted(u.OfDatabricksConnectionSettingsRequest) {
+		return u.OfDatabricksConnectionSettingsRequest
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetClusterIdentifier() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.ClusterIdentifier.Valid() {
+		return &vt.ClusterIdentifier.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetIamRoleArn() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.IamRoleArn.Valid() {
+		return &vt.IamRoleArn.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetPublicKey() *string {
+	if vt := u.OfSnowflakeConnectionSettingsRequest; vt != nil && vt.PublicKey.Valid() {
+		return &vt.PublicKey.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetPassword() *string {
+	if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.Password.Valid() {
+		return &vt.Password.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetProjectID() *string {
+	if vt := u.OfBigQueryConnectionSettingsRequest; vt != nil && vt.ProjectID.Valid() {
+		return &vt.ProjectID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetServiceAccountEmail() *string {
+	if vt := u.OfBigQueryConnectionSettingsRequest; vt != nil && vt.ServiceAccountEmail.Valid() {
+		return &vt.ServiceAccountEmail.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetServiceAccountKey() *string {
+	if vt := u.OfBigQueryConnectionSettingsRequest; vt != nil && vt.ServiceAccountKey.Valid() {
+		return &vt.ServiceAccountKey.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetCatalog() *string {
+	if vt := u.OfDatabricksConnectionSettingsRequest; vt != nil && vt.Catalog.Valid() {
+		return &vt.Catalog.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetClientID() *string {
+	if vt := u.OfDatabricksConnectionSettingsRequest; vt != nil && vt.ClientID.Valid() {
+		return &vt.ClientID.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetClientSecret() *string {
+	if vt := u.OfDatabricksConnectionSettingsRequest; vt != nil && vt.ClientSecret.Valid() {
+		return &vt.ClientSecret.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetHTTPPath() *string {
+	if vt := u.OfDatabricksConnectionSettingsRequest; vt != nil && vt.HTTPPath.Valid() {
+		return &vt.HTTPPath.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetDatabase() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.Database.Valid() {
+		return &vt.Database.Value
+	} else if vt := u.OfSnowflakeConnectionSettingsRequest; vt != nil && vt.Database.Valid() {
+		return &vt.Database.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.Database.Valid() {
+		return &vt.Database.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetHost() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.Host.Valid() {
+		return &vt.Host.Value
+	} else if vt := u.OfSnowflakeConnectionSettingsRequest; vt != nil && vt.Host.Valid() {
+		return &vt.Host.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.Host.Valid() {
+		return &vt.Host.Value
+	} else if vt := u.OfDatabricksConnectionSettingsRequest; vt != nil && vt.Host.Valid() {
+		return &vt.Host.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetPort() *int64 {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.Port.Valid() {
+		return &vt.Port.Value
+	} else if vt := u.OfSnowflakeConnectionSettingsRequest; vt != nil && vt.Port.Valid() {
+		return &vt.Port.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.Port.Valid() {
+		return &vt.Port.Value
+	} else if vt := u.OfDatabricksConnectionSettingsRequest; vt != nil && vt.Port.Valid() {
+		return &vt.Port.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetRegion() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.Region.Valid() {
+		return &vt.Region.Value
+	} else if vt := u.OfBigQueryConnectionSettingsRequest; vt != nil && vt.Region.Valid() {
+		return &vt.Region.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetSSHPublicKey() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.SSHPublicKey.Valid() {
+		return &vt.SSHPublicKey.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.SSHPublicKey.Valid() {
+		return &vt.SSHPublicKey.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetSSHTunnelHost() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.SSHTunnelHost.Valid() {
+		return &vt.SSHTunnelHost.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.SSHTunnelHost.Valid() {
+		return &vt.SSHTunnelHost.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetSSHTunnelPort() *int64 {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.SSHTunnelPort.Valid() {
+		return &vt.SSHTunnelPort.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.SSHTunnelPort.Valid() {
+		return &vt.SSHTunnelPort.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetSSHTunnelUsername() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.SSHTunnelUsername.Valid() {
+		return &vt.SSHTunnelUsername.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.SSHTunnelUsername.Valid() {
+		return &vt.SSHTunnelUsername.Value
+	}
+	return nil
+}
+
+// Returns a pointer to the underlying variant's property, if present.
+func (u WarehouseUpdateParamsWarehouseConnectionSettingsUnion) GetUsername() *string {
+	if vt := u.OfRedshiftConnectionSettingsRequest; vt != nil && vt.Username.Valid() {
+		return &vt.Username.Value
+	} else if vt := u.OfSnowflakeConnectionSettingsRequest; vt != nil && vt.Username.Valid() {
+		return &vt.Username.Value
+	} else if vt := u.OfPostgresConnectionSettingsRequest; vt != nil && vt.Username.Valid() {
+		return &vt.Username.Value
+	}
+	return nil
+}
+
+// Settings for connecting to Redshift.
+type WarehouseUpdateParamsWarehouseConnectionSettingsRedshiftConnectionSettingsRequest struct {
+	// The public key to install on the SSH host. Knock generates one if omitted.
+	SSHPublicKey param.Opt[string] `json:"ssh_public_key,omitzero"`
+	// The SSH tunnel hostname.
+	SSHTunnelHost param.Opt[string] `json:"ssh_tunnel_host,omitzero"`
+	// The SSH tunnel port.
+	SSHTunnelPort param.Opt[int64] `json:"ssh_tunnel_port,omitzero"`
+	// The SSH tunnel user.
+	SSHTunnelUsername param.Opt[string] `json:"ssh_tunnel_username,omitzero"`
+	// The Redshift cluster identifier.
+	ClusterIdentifier param.Opt[string] `json:"cluster_identifier,omitzero"`
+	// The database to read from.
+	Database param.Opt[string] `json:"database,omitzero"`
+	// The warehouse hostname.
+	Host param.Opt[string] `json:"host,omitzero"`
+	// The AWS IAM role to assume.
+	IamRoleArn param.Opt[string] `json:"iam_role_arn,omitzero"`
+	// The connection port.
+	Port param.Opt[int64] `json:"port,omitzero"`
+	// The AWS region of the cluster.
+	Region param.Opt[string] `json:"region,omitzero"`
+	// The database user.
+	Username param.Opt[string] `json:"username,omitzero"`
+	paramObj
+}
+
+func (r WarehouseUpdateParamsWarehouseConnectionSettingsRedshiftConnectionSettingsRequest) MarshalJSON() (data []byte, err error) {
+	type shadow WarehouseUpdateParamsWarehouseConnectionSettingsRedshiftConnectionSettingsRequest
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WarehouseUpdateParamsWarehouseConnectionSettingsRedshiftConnectionSettingsRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for connecting to Snowflake.
+type WarehouseUpdateParamsWarehouseConnectionSettingsSnowflakeConnectionSettingsRequest struct {
+	// The public key to install in Snowflake. Knock generates one if omitted.
+	PublicKey param.Opt[string] `json:"public_key,omitzero"`
+	// The database to read from.
+	Database param.Opt[string] `json:"database,omitzero"`
+	// The warehouse hostname.
+	Host param.Opt[string] `json:"host,omitzero"`
+	// The connection port.
+	Port param.Opt[int64] `json:"port,omitzero"`
+	// The database user.
+	Username param.Opt[string] `json:"username,omitzero"`
+	paramObj
+}
+
+func (r WarehouseUpdateParamsWarehouseConnectionSettingsSnowflakeConnectionSettingsRequest) MarshalJSON() (data []byte, err error) {
+	type shadow WarehouseUpdateParamsWarehouseConnectionSettingsSnowflakeConnectionSettingsRequest
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WarehouseUpdateParamsWarehouseConnectionSettingsSnowflakeConnectionSettingsRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for connecting to Postgres.
+type WarehouseUpdateParamsWarehouseConnectionSettingsPostgresConnectionSettingsRequest struct {
+	// The public key to install on the SSH host. Knock generates one if omitted.
+	SSHPublicKey param.Opt[string] `json:"ssh_public_key,omitzero"`
+	// The SSH tunnel hostname.
+	SSHTunnelHost param.Opt[string] `json:"ssh_tunnel_host,omitzero"`
+	// The SSH tunnel port.
+	SSHTunnelPort param.Opt[int64] `json:"ssh_tunnel_port,omitzero"`
+	// The SSH tunnel user.
+	SSHTunnelUsername param.Opt[string] `json:"ssh_tunnel_username,omitzero"`
+	// The database to read from.
+	Database param.Opt[string] `json:"database,omitzero"`
+	// The warehouse hostname.
+	Host param.Opt[string] `json:"host,omitzero"`
+	// The Postgres password. Send it again to change the connection.
+	Password param.Opt[string] `json:"password,omitzero"`
+	// The connection port.
+	Port param.Opt[int64] `json:"port,omitzero"`
+	// The database user.
+	Username param.Opt[string] `json:"username,omitzero"`
+	paramObj
+}
+
+func (r WarehouseUpdateParamsWarehouseConnectionSettingsPostgresConnectionSettingsRequest) MarshalJSON() (data []byte, err error) {
+	type shadow WarehouseUpdateParamsWarehouseConnectionSettingsPostgresConnectionSettingsRequest
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WarehouseUpdateParamsWarehouseConnectionSettingsPostgresConnectionSettingsRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for connecting to BigQuery.
+type WarehouseUpdateParamsWarehouseConnectionSettingsBigQueryConnectionSettingsRequest struct {
+	// The Google Cloud project ID.
+	ProjectID param.Opt[string] `json:"project_id,omitzero"`
+	// The BigQuery dataset location.
+	Region param.Opt[string] `json:"region,omitzero"`
+	// The Google service account email.
+	ServiceAccountEmail param.Opt[string] `json:"service_account_email,omitzero"`
+	// The entire Google service account JSON file as a string. Required for new
+	// connections, changes to key-based connections, and switching service accounts.
+	// Omit it to keep an existing role connection.
+	ServiceAccountKey param.Opt[string] `json:"service_account_key,omitzero"`
+	paramObj
+}
+
+func (r WarehouseUpdateParamsWarehouseConnectionSettingsBigQueryConnectionSettingsRequest) MarshalJSON() (data []byte, err error) {
+	type shadow WarehouseUpdateParamsWarehouseConnectionSettingsBigQueryConnectionSettingsRequest
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WarehouseUpdateParamsWarehouseConnectionSettingsBigQueryConnectionSettingsRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Settings for connecting to Databricks.
+type WarehouseUpdateParamsWarehouseConnectionSettingsDatabricksConnectionSettingsRequest struct {
+	// The catalog to read from.
+	Catalog param.Opt[string] `json:"catalog,omitzero"`
+	// The service principal client ID.
+	ClientID param.Opt[string] `json:"client_id,omitzero"`
+	// The Databricks client secret. Send it again to change the connection.
+	ClientSecret param.Opt[string] `json:"client_secret,omitzero"`
+	// The warehouse hostname.
+	Host param.Opt[string] `json:"host,omitzero"`
+	// The SQL warehouse HTTP path.
+	HTTPPath param.Opt[string] `json:"http_path,omitzero"`
+	// The connection port.
+	Port param.Opt[int64] `json:"port,omitzero"`
+	paramObj
+}
+
+func (r WarehouseUpdateParamsWarehouseConnectionSettingsDatabricksConnectionSettingsRequest) MarshalJSON() (data []byte, err error) {
+	type shadow WarehouseUpdateParamsWarehouseConnectionSettingsDatabricksConnectionSettingsRequest
+	return param.MarshalObject(r, (*shadow)(&r))
+}
+func (r *WarehouseUpdateParamsWarehouseConnectionSettingsDatabricksConnectionSettingsRequest) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 type WarehouseListParams struct {

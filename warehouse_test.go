@@ -60,10 +60,20 @@ func TestWarehouseUpdateWithOptionalParams(t *testing.T) {
 		"warehouse_key",
 		knockmapi.WarehouseUpdateParams{
 			Warehouse: knockmapi.WarehouseUpdateParamsWarehouse{
-				ConnectionSettings: map[string]any{
-					"database": "bar",
-					"host":     "bar",
-					"username": "bar",
+				ConnectionSettings: knockmapi.WarehouseUpdateParamsWarehouseConnectionSettingsUnion{
+					OfRedshiftConnectionSettingsRequest: &knockmapi.WarehouseUpdateParamsWarehouseConnectionSettingsRedshiftConnectionSettingsRequest{
+						ClusterIdentifier: knockmapi.String("analytics"),
+						Database:          knockmapi.String("ANALYTICS"),
+						Host:              knockmapi.String("acme.snowflakecomputing.com"),
+						IamRoleArn:        knockmapi.String("arn:aws:iam::123456789012:role/knock"),
+						Port:              knockmapi.Int(5439),
+						Region:            knockmapi.String("us-east-2"),
+						SSHPublicKey:      knockmapi.String("ssh_public_key"),
+						SSHTunnelHost:     knockmapi.String("ssh_tunnel_host"),
+						SSHTunnelPort:     knockmapi.Int(0),
+						SSHTunnelUsername: knockmapi.String("ssh_tunnel_username"),
+						Username:          knockmapi.String("KNOCK"),
+					},
 				},
 				Name: knockmapi.String("Analytics"),
 				Type: "snowflake",
