@@ -141,6 +141,10 @@ type Commit struct {
 	// copied into the environment by the same promote. Null if the commit was not
 	// created by a promote.
 	PromoteGroupID string `json:"promote_group_id" api:"required" format:"uuid"`
+	// The timestamp of when a promote copied this commit into the environment.
+	// `created_at` keeps the time the original commit was made. Null if the commit was
+	// not created by a promote.
+	PromotedAt time.Time `json:"promoted_at" api:"required" format:"date-time"`
 	// The ID of the commit this commit was promoted from. Null if the commit was not
 	// created by a promote.
 	PromotedFromCommitID string `json:"promoted_from_commit_id" api:"required" format:"uuid"`
@@ -155,6 +159,7 @@ type Commit struct {
 		CreatedAt            respjson.Field
 		Environment          respjson.Field
 		PromoteGroupID       respjson.Field
+		PromotedAt           respjson.Field
 		PromotedFromCommitID respjson.Field
 		Resource             respjson.Field
 		CommitMessage        respjson.Field
@@ -247,7 +252,8 @@ func (r *CommitResourceMetadata) UnmarshalJSON(data []byte) error {
 type PromoteGroup struct {
 	// The unique identifier for the promote group.
 	ID string `json:"id" api:"required" format:"uuid"`
-	// The number of commits copied into the destination environment.
+	// The number of commits copied into the destination environment. Matches the
+	// number of commits the list commits endpoint returns for this promote group.
 	CommitCount int64 `json:"commit_count" api:"required"`
 	// The timestamp of when the promote happened.
 	CreatedAt time.Time `json:"created_at" api:"required" format:"date-time"`
@@ -417,10 +423,13 @@ type CommitListParams struct {
 	// this will be the locale code and namespace, separated by a `/`. For example,
 	// `en/courses` or `en`.
 	ResourceID param.Opt[string] `query:"resource_id,omitzero" json:"-"`
-	// Only return commits created at or after this RFC 3339 timestamp. Useful for
-	// catching up after missed webhooks.
+	// Only return commits that landed in the environment at or after this RFC 3339
+	// timestamp. A promoted commit lands at its `promoted_at`, even though its
+	// `created_at` is when it was first made. Useful for catching up after missed
+	// webhooks.
 	Since param.Opt[time.Time] `query:"since,omitzero" format:"date-time" json:"-"`
-	// Only return commits created at or before this RFC 3339 timestamp.
+	// Only return commits that landed in the environment at or before this RFC 3339
+	// timestamp. A promoted commit lands at its `promoted_at`.
 	Until param.Opt[time.Time] `query:"until,omitzero" format:"date-time" json:"-"`
 	// Filter commits by resource type(s). Accepts a single type or array of types. Can
 	// be combined with resource_id to filter for specific resources.
