@@ -21,9 +21,6 @@ import (
 	"github.com/knocklabs/knock-mgmt-go/packages/respjson"
 )
 
-// Guides let you define in-app guides that can be displayed to users based on
-// priority and other conditions.
-//
 // GuideService contains methods and other services that help with interacting with
 // the knock mgmt API.
 //
@@ -91,6 +88,32 @@ func (r *GuideService) Activate(ctx context.Context, guideKey string, params Gui
 	}
 	path := fmt.Sprintf("v1/guides/%s/activate", guideKey)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, params, &res, opts...)
+	return res, err
+}
+
+// Returns the audience size and engagement counts for one guide in an environment
+// over a time range.
+//
+// The range defaults to the 14 days before `ending_at`, which defaults to now, and
+// can span at most 90 days. Events are counted in whole UTC hours, so the range is
+// widened to the start of the hour that `starting_at` falls in and the end of the
+// hour that `ending_at` falls in, or now if that's sooner. Ranges are cut to the
+// account's data retention window, and the response returns the range that was
+// counted.
+//
+// Engagement counts are the approximate number of the guide's messages that
+// reached each status at least once, so a message seen twice counts once. The
+// audience size is counted at the time of the request, whatever the range. A guide
+// that hasn't been published in the environment has no audience or messages yet,
+// so its counts are zero.
+func (r *GuideService) Analytics(ctx context.Context, guideKey string, query GuideAnalyticsParams, opts ...option.RequestOption) (res *GuideAnalyticsResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if guideKey == "" {
+		err = errors.New("missing required guide_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/guides/%s/analytics", guideKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
 	return res, err
 }
 
@@ -580,6 +603,82 @@ func (r *GuideActivateResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// The audience size and engagement counts for one guide in an environment over a
+// time range.
+type GuideAnalyticsResponse struct {
+	// The number of users the guide targets at the time of the request, whatever the
+	// range: the members of its target audience, or every user in the environment when
+	// it has none.
+	AudienceCount int64 `json:"audience_count" api:"required"`
+	// The end of the range that was counted: the end of the hour that the requested
+	// end falls in, or now if that's sooner.
+	EndingAt time.Time `json:"ending_at" api:"required" format:"date-time"`
+	// Engagement with the guide's messages.
+	Engagement GuideAnalyticsResponseEngagement `json:"engagement" api:"required"`
+	// The start of the range that was counted, on the hour. Later than the requested
+	// start when the account's data retention window cut the range.
+	StartingAt time.Time `json:"starting_at" api:"required" format:"date-time"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		AudienceCount respjson.Field
+		EndingAt      respjson.Field
+		Engagement    respjson.Field
+		StartingAt    respjson.Field
+		ExtraFields   map[string]respjson.Field
+		raw           string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r GuideAnalyticsResponse) RawJSON() string { return r.JSON.raw }
+func (r *GuideAnalyticsResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Engagement with the guide's messages.
+type GuideAnalyticsResponseEngagement struct {
+	// The approximate number of the guide's messages that reached each engagement
+	// status at least once. A message seen twice counts once.
+	Messages GuideAnalyticsResponseEngagementMessages `json:"messages" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Messages    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r GuideAnalyticsResponseEngagement) RawJSON() string { return r.JSON.raw }
+func (r *GuideAnalyticsResponseEngagement) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The approximate number of the guide's messages that reached each engagement
+// status at least once. A message seen twice counts once.
+type GuideAnalyticsResponseEngagementMessages struct {
+	// Messages archived.
+	Archived int64 `json:"archived" api:"required"`
+	// Messages interacted with.
+	Interacted int64 `json:"interacted" api:"required"`
+	// Messages seen.
+	Seen int64 `json:"seen" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Archived    respjson.Field
+		Interacted  respjson.Field
+		Seen        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r GuideAnalyticsResponseEngagementMessages) RawJSON() string { return r.JSON.raw }
+func (r *GuideAnalyticsResponseEngagementMessages) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // The response from archiving a guide.
 type GuideArchiveResponse struct {
 	// The result of the archive operation.
@@ -805,6 +904,29 @@ func (r GuideActivateParamsBodyGuideScheduledActivationParams) MarshalJSON() (da
 }
 func (r *GuideActivateParamsBodyGuideScheduledActivationParams) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
+}
+
+type GuideAnalyticsParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The end of the range, as an RFC 3339 timestamp. Defaults to now.
+	EndingAt param.Opt[time.Time] `query:"ending_at,omitzero" format:"date-time" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The start of the range, as an RFC 3339 timestamp. Defaults to the start of the
+	// UTC day 14 days before `ending_at`.
+	StartingAt param.Opt[time.Time] `query:"starting_at,omitzero" format:"date-time" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [GuideAnalyticsParams]'s query parameters as `url.Values`.
+func (r GuideAnalyticsParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
 }
 
 type GuideArchiveParams struct {

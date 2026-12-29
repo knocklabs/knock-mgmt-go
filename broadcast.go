@@ -99,6 +99,22 @@ func (r *BroadcastService) Delete(ctx context.Context, broadcastKey string, body
 	return res, err
 }
 
+// Returns recipient, run, message and engagement counts for one sent broadcast in
+// an environment, over all of the broadcast's messages since it was sent.
+//
+// Message and engagement counts are the number of the broadcast's messages that
+// reached each status. A message read twice counts once.
+func (r *BroadcastService) Analytics(ctx context.Context, broadcastKey string, query BroadcastAnalyticsParams, opts ...option.RequestOption) (res *BroadcastAnalyticsResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if broadcastKey == "" {
+		err = errors.New("missing required broadcast_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/broadcasts/%s/analytics", broadcastKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
 // Cancels sending a scheduled broadcast. The broadcast will return to draft
 // status.
 func (r *BroadcastService) Cancel(ctx context.Context, broadcastKey string, body BroadcastCancelParams, opts ...option.RequestOption) (res *BroadcastCancelResponse, err error) {
@@ -180,6 +196,89 @@ func (r *BroadcastService) Validate(ctx context.Context, broadcastKey string, pa
 	path := fmt.Sprintf("v1/broadcasts/%s/validate", broadcastKey)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, params, &res, opts...)
 	return res, err
+}
+
+// The number of message status events of each kind.
+type AnalyticsMessageCounts struct {
+	// Messages that bounced.
+	Bounced int64 `json:"bounced" api:"required"`
+	// Messages created.
+	Created int64 `json:"created" api:"required"`
+	// Messages the provider reported as delivered.
+	Delivered int64 `json:"delivered" api:"required"`
+	// Messages that weren't sent because the channel is in sandbox mode.
+	NotSent int64 `json:"not_sent" api:"required"`
+	// Messages sent to the provider.
+	Sent int64 `json:"sent" api:"required"`
+	// Messages the provider reported as undelivered.
+	Undelivered int64 `json:"undelivered" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Bounced     respjson.Field
+		Created     respjson.Field
+		Delivered   respjson.Field
+		NotSent     respjson.Field
+		Sent        respjson.Field
+		Undelivered respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AnalyticsMessageCounts) RawJSON() string { return r.JSON.raw }
+func (r *AnalyticsMessageCounts) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Engagement with messages.
+type AnalyticsMessageEngagement struct {
+	// The number of messages that reached each engagement status at least once. A
+	// message read twice counts once.
+	Messages AnalyticsMessageEngagementMessages `json:"messages" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Messages    respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AnalyticsMessageEngagement) RawJSON() string { return r.JSON.raw }
+func (r *AnalyticsMessageEngagement) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The number of messages that reached each engagement status at least once. A
+// message read twice counts once.
+type AnalyticsMessageEngagementMessages struct {
+	// Messages archived.
+	Archived int64 `json:"archived" api:"required"`
+	// Messages interacted with.
+	Interacted int64 `json:"interacted" api:"required"`
+	// Messages with a tracked link that was clicked.
+	LinkClicked int64 `json:"link_clicked" api:"required"`
+	// Messages read.
+	Read int64 `json:"read" api:"required"`
+	// Messages seen.
+	Seen int64 `json:"seen" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Archived    respjson.Field
+		Interacted  respjson.Field
+		LinkClicked respjson.Field
+		Read        respjson.Field
+		Seen        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AnalyticsMessageEngagementMessages) RawJSON() string { return r.JSON.raw }
+func (r *AnalyticsMessageEngagementMessages) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 // A broadcast object.
@@ -3245,6 +3344,56 @@ func (r *BroadcastDeleteResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Recipient, run, message and engagement counts for one sent broadcast, over all
+// of its messages since it was sent.
+type BroadcastAnalyticsResponse struct {
+	// Engagement with messages.
+	Engagement AnalyticsMessageEngagement `json:"engagement" api:"required"`
+	// The number of message status events of each kind.
+	Messages AnalyticsMessageCounts `json:"messages" api:"required"`
+	// The number of workflow runs the broadcast triggered, one per recipient.
+	Runs BroadcastAnalyticsResponseRuns `json:"runs" api:"required"`
+	// When the broadcast was sent.
+	SentAt time.Time `json:"sent_at" api:"required" format:"date-time"`
+	// The number of distinct recipients the broadcast's messages went to. A recipient
+	// who got messages in two tenants counts twice.
+	UniqueRecipients int64 `json:"unique_recipients" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Engagement       respjson.Field
+		Messages         respjson.Field
+		Runs             respjson.Field
+		SentAt           respjson.Field
+		UniqueRecipients respjson.Field
+		ExtraFields      map[string]respjson.Field
+		raw              string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r BroadcastAnalyticsResponse) RawJSON() string { return r.JSON.raw }
+func (r *BroadcastAnalyticsResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The number of workflow runs the broadcast triggered, one per recipient.
+type BroadcastAnalyticsResponseRuns struct {
+	// Runs triggered, whatever their outcome.
+	Triggered int64 `json:"triggered" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Triggered   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r BroadcastAnalyticsResponseRuns) RawJSON() string { return r.JSON.raw }
+func (r *BroadcastAnalyticsResponseRuns) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Wraps the Broadcast response under the `broadcast` key.
 type BroadcastCancelResponse struct {
 	// A broadcast object.
@@ -3420,6 +3569,25 @@ type BroadcastDeleteParams struct {
 
 // URLQuery serializes [BroadcastDeleteParams]'s query parameters as `url.Values`.
 func (r BroadcastDeleteParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type BroadcastAnalyticsParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [BroadcastAnalyticsParams]'s query parameters as
+// `url.Values`.
+func (r BroadcastAnalyticsParams) URLQuery() (v url.Values, err error) {
 	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
 		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,

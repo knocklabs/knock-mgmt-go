@@ -79,6 +79,30 @@ func (r *ChannelService) ListAutoPaging(ctx context.Context, query ChannelListPa
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
 
+// Returns message and engagement counts for the messages sent through one channel
+// in an environment over a time range.
+//
+// The range defaults to the 14 days before `ending_at`, which defaults to now, and
+// can span at most 90 days. Events are counted in whole UTC hours, so the range is
+// widened to the start of the hour that `starting_at` falls in and the end of the
+// hour that `ending_at` falls in, or now if that's sooner. Ranges are cut to the
+// account's data retention window, and the response returns the range that was
+// counted.
+//
+// Message counts are the number of the channel's messages that reached each
+// status. Engagement counts are the number of messages that reached each
+// engagement status at least once, so a message read twice counts once.
+func (r *ChannelService) Analytics(ctx context.Context, channelKey string, query ChannelAnalyticsParams, opts ...option.RequestOption) (res *ChannelAnalyticsResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if channelKey == "" {
+		err = errors.New("missing required channel_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/channels/%s/analytics", channelKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
 // A configured channel, which is a way to route messages to a provider.
 type Channel struct {
 	// The unique identifier for the channel.
@@ -509,6 +533,36 @@ func (r *SMSChannelSettingsParam) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Message and engagement counts for the messages sent through one channel in an
+// environment over a time range.
+type ChannelAnalyticsResponse struct {
+	// The end of the range that was counted: the end of the hour that the requested
+	// end falls in, or now if that's sooner.
+	EndingAt time.Time `json:"ending_at" api:"required" format:"date-time"`
+	// Engagement with messages.
+	Engagement AnalyticsMessageEngagement `json:"engagement" api:"required"`
+	// The number of message status events of each kind.
+	Messages AnalyticsMessageCounts `json:"messages" api:"required"`
+	// The start of the range that was counted, on the hour. Later than the requested
+	// start when the account's data retention window cut the range.
+	StartingAt time.Time `json:"starting_at" api:"required" format:"date-time"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EndingAt    respjson.Field
+		Engagement  respjson.Field
+		Messages    respjson.Field
+		StartingAt  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r ChannelAnalyticsResponse) RawJSON() string { return r.JSON.raw }
+func (r *ChannelAnalyticsResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 type ChannelListParams struct {
 	// A channel id to filter the results by.
 	ID param.Opt[string] `query:"id,omitzero" format:"uuid" json:"-"`
@@ -528,6 +582,29 @@ type ChannelListParams struct {
 
 // URLQuery serializes [ChannelListParams]'s query parameters as `url.Values`.
 func (r ChannelListParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type ChannelAnalyticsParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The end of the range, as an RFC 3339 timestamp. Defaults to now.
+	EndingAt param.Opt[time.Time] `query:"ending_at,omitzero" format:"date-time" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The start of the range, as an RFC 3339 timestamp. Defaults to the start of the
+	// UTC day 14 days before `ending_at`.
+	StartingAt param.Opt[time.Time] `query:"starting_at,omitzero" format:"date-time" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [ChannelAnalyticsParams]'s query parameters as `url.Values`.
+func (r ChannelAnalyticsParams) URLQuery() (v url.Values, err error) {
 	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
 		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
 		NestedFormat: apiquery.NestedQueryFormatBrackets,

@@ -23,8 +23,6 @@ import (
 	"github.com/knocklabs/knock-mgmt-go/shared/constant"
 )
 
-// Workflows let you express your cross-channel notification logic.
-//
 // WorkflowService contains methods and other services that help with interacting
 // with the knock mgmt API.
 //
@@ -128,6 +126,30 @@ func (r *WorkflowService) Activate(ctx context.Context, workflowKey string, para
 	return res, err
 }
 
+// Returns run, message, engagement, link and goal analytics for one workflow in an
+// environment over a time range: totals, a series by day or hour, totals for each
+// step, the most clicked links, and completions of the attached goal attributed to
+// the workflow.
+//
+// With the `day` interval, the range defaults to the 14 days before `ending_at`
+// and can span at most 90 days. With the `hour` interval, it defaults to the 24
+// hours before `ending_at` and can span at most 7 days. `ending_at` defaults to
+// now. Events are counted in whole intervals, which are days in `timezone` or UTC
+// hours, so the range is widened to the start of the interval that `starting_at`
+// falls in and the end of the interval that `ending_at` falls in, or now if that's
+// sooner. Ranges are cut to the account's data retention window, and the response
+// returns the range that was counted.
+func (r *WorkflowService) Analytics(ctx context.Context, workflowKey string, query WorkflowAnalyticsParams, opts ...option.RequestOption) (res *WorkflowAnalyticsResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if workflowKey == "" {
+		err = errors.New("missing required workflow_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/workflows/%s/analytics", workflowKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodGet, path, query, &res, opts...)
+	return res, err
+}
+
 // Discards the uncommitted changes to a workflow in a given environment, returning
 // it to its last committed version. Other environments aren't changed.
 //
@@ -214,6 +236,89 @@ func (r *WorkflowService) Validate(ctx context.Context, workflowKey string, para
 	path := fmt.Sprintf("v1/workflows/%s/validate", workflowKey)
 	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, params, &res, opts...)
 	return res, err
+}
+
+// Message engagement, as event counts and as approximate unique recipients.
+type AnalyticsEngagement struct {
+	// The number of engagement events of each kind.
+	Events AnalyticsEngagementEvents `json:"events" api:"required"`
+	// The approximate number of distinct recipients with an engagement event of each
+	// kind.
+	UniqueRecipients AnalyticsEngagementUniqueRecipients `json:"unique_recipients" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Events           respjson.Field
+		UniqueRecipients respjson.Field
+		ExtraFields      map[string]respjson.Field
+		raw              string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AnalyticsEngagement) RawJSON() string { return r.JSON.raw }
+func (r *AnalyticsEngagement) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The number of engagement events of each kind.
+type AnalyticsEngagementEvents struct {
+	// Messages archived.
+	Archived int64 `json:"archived" api:"required"`
+	// Messages marked as interacted with.
+	Interacted int64 `json:"interacted" api:"required"`
+	// Clicks on tracked links in messages.
+	LinkClicked int64 `json:"link_clicked" api:"required"`
+	// Messages marked as read.
+	Read int64 `json:"read" api:"required"`
+	// Messages marked as seen.
+	Seen int64 `json:"seen" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Archived    respjson.Field
+		Interacted  respjson.Field
+		LinkClicked respjson.Field
+		Read        respjson.Field
+		Seen        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AnalyticsEngagementEvents) RawJSON() string { return r.JSON.raw }
+func (r *AnalyticsEngagementEvents) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The approximate number of distinct recipients with an engagement event of each
+// kind.
+type AnalyticsEngagementUniqueRecipients struct {
+	// Messages archived.
+	Archived int64 `json:"archived" api:"required"`
+	// Messages marked as interacted with.
+	Interacted int64 `json:"interacted" api:"required"`
+	// Clicks on tracked links in messages.
+	LinkClicked int64 `json:"link_clicked" api:"required"`
+	// Messages marked as read.
+	Read int64 `json:"read" api:"required"`
+	// Messages marked as seen.
+	Seen int64 `json:"seen" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Archived    respjson.Field
+		Interacted  respjson.Field
+		LinkClicked respjson.Field
+		Read        respjson.Field
+		Seen        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r AnalyticsEngagementUniqueRecipients) RawJSON() string { return r.JSON.raw }
+func (r *AnalyticsEngagementUniqueRecipients) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
 }
 
 // A condition to be evaluated.
@@ -2915,6 +3020,37 @@ const (
 	WorkflowRequestTriggerFrequencyOncePerRecipient          WorkflowRequestTriggerFrequency = "once_per_recipient"
 	WorkflowRequestTriggerFrequencyOncePerRecipientPerTenant WorkflowRequestTriggerFrequency = "once_per_recipient_per_tenant"
 )
+
+// The number of workflow runs triggered, and of runs that ended with each outcome.
+// A run that is still in progress has no outcome yet.
+type WorkflowRunCounts struct {
+	// Runs that were cancelled, or triggered while the workflow was inactive.
+	Cancelled int64 `json:"cancelled" api:"required"`
+	// Runs that completed.
+	Completed int64 `json:"completed" api:"required"`
+	// Runs that ended with an error.
+	Errored int64 `json:"errored" api:"required"`
+	// Runs that exited early on the workflow's exit conditions.
+	Exited int64 `json:"exited" api:"required"`
+	// Runs triggered.
+	Triggered int64 `json:"triggered" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Cancelled   respjson.Field
+		Completed   respjson.Field
+		Errored     respjson.Field
+		Exited      respjson.Field
+		Triggered   respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowRunCounts) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowRunCounts) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
 
 // A SMS step within a workflow. Read more in the
 // [docs](https://docs.knock.app/designing-workflows/channel-step).
@@ -7100,6 +7236,311 @@ func (r *WorkflowActivateResponse) UnmarshalJSON(data []byte) error {
 	return apijson.UnmarshalRoot(data, r)
 }
 
+// Run, message, engagement, link and goal analytics for one workflow in one
+// environment over a time range.
+type WorkflowAnalyticsResponse struct {
+	// The end of the range that was counted.
+	EndingAt time.Time `json:"ending_at" api:"required" format:"date-time"`
+	// Completions of the goal attached to the workflow that were attributed to it.
+	// Null when no goal is attached.
+	Goal WorkflowAnalyticsResponseGoal `json:"goal" api:"required"`
+	// The width of each interval in the series.
+	//
+	// Any of "day", "hour".
+	Interval WorkflowAnalyticsResponseInterval `json:"interval" api:"required"`
+	// Counts per interval, oldest first. The range is widened to whole intervals, so
+	// the first and last intervals can start before `starting_at` or end after
+	// `ending_at`.
+	Series []WorkflowAnalyticsResponseSeries `json:"series" api:"required"`
+	// The start of the range that was counted. Later than the requested start when the
+	// account's data retention window cut the range.
+	StartingAt time.Time `json:"starting_at" api:"required" format:"date-time"`
+	// Totals for each step of the workflow's current version, in workflow order,
+	// followed by steps that have since been removed but ran in the range.
+	Steps []WorkflowAnalyticsResponseStep `json:"steps" api:"required"`
+	// The IANA timezone used to bucket the series into days and to format interval
+	// timestamps.
+	Timezone string `json:"timezone" api:"required"`
+	// Up to 100 tracked links with the most distinct clickers in the range, most
+	// clicked first.
+	TopLinks []WorkflowAnalyticsResponseTopLink `json:"top_links" api:"required"`
+	// Totals over the whole range.
+	Totals WorkflowAnalyticsResponseTotals `json:"totals" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EndingAt    respjson.Field
+		Goal        respjson.Field
+		Interval    respjson.Field
+		Series      respjson.Field
+		StartingAt  respjson.Field
+		Steps       respjson.Field
+		Timezone    respjson.Field
+		TopLinks    respjson.Field
+		Totals      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponse) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Completions of the goal attached to the workflow that were attributed to it.
+// Null when no goal is attached.
+type WorkflowAnalyticsResponseGoal struct {
+	// The number of goal completions attributed to the workflow.
+	AttributedCompletions int64 `json:"attributed_completions" api:"required"`
+	// How many days after a message a goal completion can be attributed to the
+	// workflow.
+	AttributionWindowDays int64 `json:"attribution_window_days" api:"required"`
+	// The key of the goal.
+	GoalKey string `json:"goal_key" api:"required"`
+	// Attributed completions per interval, oldest first.
+	Series []WorkflowAnalyticsResponseGoalSeries `json:"series" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		AttributedCompletions respjson.Field
+		AttributionWindowDays respjson.Field
+		GoalKey               respjson.Field
+		Series                respjson.Field
+		ExtraFields           map[string]respjson.Field
+		raw                   string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseGoal) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseGoal) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Attributed goal completions in one interval.
+type WorkflowAnalyticsResponseGoalSeries struct {
+	// The number of attributed goal completions in the interval.
+	AttributedCompletions int64 `json:"attributed_completions" api:"required"`
+	// The end of the interval.
+	EndingAt time.Time `json:"ending_at" api:"required" format:"date-time"`
+	// The start of the interval.
+	StartingAt time.Time `json:"starting_at" api:"required" format:"date-time"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		AttributedCompletions respjson.Field
+		EndingAt              respjson.Field
+		StartingAt            respjson.Field
+		ExtraFields           map[string]respjson.Field
+		raw                   string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseGoalSeries) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseGoalSeries) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The width of each interval in the series.
+type WorkflowAnalyticsResponseInterval string
+
+const (
+	WorkflowAnalyticsResponseIntervalDay  WorkflowAnalyticsResponseInterval = "day"
+	WorkflowAnalyticsResponseIntervalHour WorkflowAnalyticsResponseInterval = "hour"
+)
+
+// Counts for one interval.
+type WorkflowAnalyticsResponseSeries struct {
+	// The end of the interval.
+	EndingAt time.Time `json:"ending_at" api:"required" format:"date-time"`
+	// Message engagement, as event counts and as approximate unique recipients.
+	Engagement AnalyticsEngagement `json:"engagement" api:"required"`
+	// The number of messages sent and delivered in the interval.
+	Messages WorkflowAnalyticsResponseSeriesMessages `json:"messages" api:"required"`
+	// The number of workflow runs triggered, and of runs that ended with each outcome.
+	// A run that is still in progress has no outcome yet.
+	Runs WorkflowRunCounts `json:"runs" api:"required"`
+	// The start of the interval.
+	StartingAt time.Time `json:"starting_at" api:"required" format:"date-time"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		EndingAt    respjson.Field
+		Engagement  respjson.Field
+		Messages    respjson.Field
+		Runs        respjson.Field
+		StartingAt  respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseSeries) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseSeries) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The number of messages sent and delivered in the interval.
+type WorkflowAnalyticsResponseSeriesMessages struct {
+	// Messages delivered.
+	Delivered int64 `json:"delivered" api:"required"`
+	// Messages sent.
+	Sent int64 `json:"sent" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Delivered   respjson.Field
+		Sent        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseSeriesMessages) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseSeriesMessages) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Totals for one workflow step over the range.
+type WorkflowAnalyticsResponseStep struct {
+	// Message engagement, as event counts and as approximate unique recipients.
+	Engagement AnalyticsEngagement `json:"engagement" api:"required"`
+	// The number of message status events of each kind.
+	Messages AnalyticsMessageCounts `json:"messages" api:"required"`
+	// Whether the step is no longer in the workflow's current version.
+	Removed bool `json:"removed" api:"required"`
+	// The number of workflow runs that reached a step, by how the step ended.
+	Runs WorkflowAnalyticsResponseStepRuns `json:"runs" api:"required"`
+	// The ref of the step. Null for a removed step whose ref can no longer be found.
+	StepRef string `json:"step_ref" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Engagement  respjson.Field
+		Messages    respjson.Field
+		Removed     respjson.Field
+		Runs        respjson.Field
+		StepRef     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseStep) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseStep) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// The number of workflow runs that reached a step, by how the step ended.
+type WorkflowAnalyticsResponseStepRuns struct {
+	// Runs that errored on the step.
+	Errored int64 `json:"errored" api:"required"`
+	// Runs a wait step halted, on a match or on a timeout.
+	Halted int64 `json:"halted" api:"required"`
+	// Runs that reached the step.
+	Reached int64 `json:"reached" api:"required"`
+	// Runs that skipped the step for a reason other than an error. Runs whose step
+	// conditions weren't met aren't counted.
+	Skipped int64 `json:"skipped" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Errored     respjson.Field
+		Halted      respjson.Field
+		Reached     respjson.Field
+		Skipped     respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseStepRuns) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseStepRuns) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Clicks on one tracked link in the messages of one workflow step.
+type WorkflowAnalyticsResponseTopLink struct {
+	// The number of clicks on the link.
+	ClickEvents int64 `json:"click_events" api:"required"`
+	// Clicks per interval, oldest first.
+	Series []WorkflowAnalyticsResponseTopLinkSeries `json:"series" api:"required"`
+	// The ref of the workflow step whose messages contained the link.
+	StepRef string `json:"step_ref" api:"required"`
+	// The approximate number of distinct recipients who clicked the link.
+	UniqueClickers int64 `json:"unique_clickers" api:"required"`
+	// The normalized URL of the link.
+	URL string `json:"url" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ClickEvents    respjson.Field
+		Series         respjson.Field
+		StepRef        respjson.Field
+		UniqueClickers respjson.Field
+		URL            respjson.Field
+		ExtraFields    map[string]respjson.Field
+		raw            string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseTopLink) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseTopLink) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Clicks on the link in one interval.
+type WorkflowAnalyticsResponseTopLinkSeries struct {
+	// The number of clicks in the interval.
+	ClickEvents int64 `json:"click_events" api:"required"`
+	// The end of the interval.
+	EndingAt time.Time `json:"ending_at" api:"required" format:"date-time"`
+	// The start of the interval.
+	StartingAt time.Time `json:"starting_at" api:"required" format:"date-time"`
+	// The approximate number of distinct recipients who clicked.
+	UniqueClickers int64 `json:"unique_clickers" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		ClickEvents    respjson.Field
+		EndingAt       respjson.Field
+		StartingAt     respjson.Field
+		UniqueClickers respjson.Field
+		ExtraFields    map[string]respjson.Field
+		raw            string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseTopLinkSeries) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseTopLinkSeries) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Totals over the whole range.
+type WorkflowAnalyticsResponseTotals struct {
+	// Message engagement, as event counts and as approximate unique recipients.
+	Engagement AnalyticsEngagement `json:"engagement" api:"required"`
+	// The number of message status events of each kind.
+	Messages AnalyticsMessageCounts `json:"messages" api:"required"`
+	// The number of workflow runs triggered, and of runs that ended with each outcome.
+	// A run that is still in progress has no outcome yet.
+	Runs WorkflowRunCounts `json:"runs" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Engagement  respjson.Field
+		Messages    respjson.Field
+		Runs        respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r WorkflowAnalyticsResponseTotals) RawJSON() string { return r.JSON.raw }
+func (r *WorkflowAnalyticsResponseTotals) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Wraps the Workflow response under the `workflow` key.
 type WorkflowDiscardResponse struct {
 	// A workflow object. Read more in the
@@ -7288,6 +7729,46 @@ func (r WorkflowActivateParams) URLQuery() (v url.Values, err error) {
 		NestedFormat: apiquery.NestedQueryFormatBrackets,
 	})
 }
+
+type WorkflowAnalyticsParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from Development after the account default is injected. When
+	// `environment` is supplied, it must be `"development"`.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The end of the range, as an RFC 3339 timestamp. Defaults to now.
+	EndingAt param.Opt[time.Time] `query:"ending_at,omitzero" format:"date-time" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	// The start of the range, as an RFC 3339 timestamp. Defaults to 14 days before
+	// `ending_at` for the `day` interval and 24 hours before it for the `hour`
+	// interval.
+	StartingAt param.Opt[time.Time] `query:"starting_at,omitzero" format:"date-time" json:"-"`
+	// The IANA timezone used to bucket counts into days, and to format interval
+	// timestamps. Defaults to UTC.
+	Timezone param.Opt[string] `query:"timezone,omitzero" json:"-"`
+	// The width of each interval in the series. Defaults to `day`.
+	//
+	// Any of "day", "hour".
+	Interval WorkflowAnalyticsParamsInterval `query:"interval,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [WorkflowAnalyticsParams]'s query parameters as
+// `url.Values`.
+func (r WorkflowAnalyticsParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+// The width of each interval in the series. Defaults to `day`.
+type WorkflowAnalyticsParamsInterval string
+
+const (
+	WorkflowAnalyticsParamsIntervalDay  WorkflowAnalyticsParamsInterval = "day"
+	WorkflowAnalyticsParamsIntervalHour WorkflowAnalyticsParamsInterval = "hour"
+)
 
 type WorkflowDiscardParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is

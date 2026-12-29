@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/knocklabs/knock-mgmt-go"
 	"github.com/knocklabs/knock-mgmt-go/internal/testutil"
@@ -126,6 +127,40 @@ func TestWorkflowActivateWithOptionalParams(t *testing.T) {
 			Status:      true,
 			Branch:      knockmapi.String("feature-branch"),
 			Environment: knockmapi.String("development"),
+		},
+	)
+	if err != nil {
+		var apierr *knockmapi.Error
+		if errors.As(err, &apierr) {
+			t.Log(string(apierr.DumpRequest(true)))
+		}
+		t.Fatalf("err should be nil: %s", err.Error())
+	}
+}
+
+func TestWorkflowAnalyticsWithOptionalParams(t *testing.T) {
+	t.Skip("Mock server tests are disabled")
+	baseURL := "http://localhost:4010"
+	if envURL, ok := os.LookupEnv("TEST_API_BASE_URL"); ok {
+		baseURL = envURL
+	}
+	if !testutil.CheckTestServer(t, baseURL) {
+		return
+	}
+	client := knockmapi.NewClient(
+		option.WithBaseURL(baseURL),
+		option.WithServiceToken("My Service Token"),
+	)
+	_, err := client.Workflows.Analytics(
+		context.TODO(),
+		"workflow_key",
+		knockmapi.WorkflowAnalyticsParams{
+			Branch:      knockmapi.String("feature-branch"),
+			EndingAt:    knockmapi.Time(time.Now()),
+			Environment: knockmapi.String("development"),
+			Interval:    knockmapi.WorkflowAnalyticsParamsIntervalDay,
+			StartingAt:  knockmapi.Time(time.Now()),
+			Timezone:    knockmapi.String("America/New_York"),
 		},
 	)
 	if err != nil {

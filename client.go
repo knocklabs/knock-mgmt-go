@@ -27,8 +27,7 @@ type Client struct {
 	Partials PartialService
 	// Translations are per-locale string files that can be used in your templates.
 	Translations TranslationService
-	// Workflows let you express your cross-channel notification logic.
-	Workflows WorkflowService
+	Workflows    WorkflowService
 	// A message type allows you to specify an in-app schema that defines the fields
 	// available for your in-app notifications.
 	MessageTypes MessageTypeService
@@ -45,9 +44,7 @@ type Client struct {
 	// infrastructure.
 	Environments EnvironmentService
 	Variables    VariableService
-	// Guides let you define in-app guides that can be displayed to users based on
-	// priority and other conditions.
-	Guides GuideService
+	Guides       GuideService
 	// Branches in Knock are a way to isolate changes to your Knock resources.
 	Branches   BranchService
 	Broadcasts BroadcastService
@@ -93,6 +90,9 @@ type Client struct {
 	// Signing keys are used to sign user tokens for an environment when enhanced
 	// security mode is enabled.
 	SigningKeys SigningKeyService
+	// Analytics report message counts and engagement for the resources in an
+	// environment.
+	Analytics AnalyticsService
 }
 
 // DefaultClientOptions read from the environment (KNOCK_SERVICE_TOKEN,
@@ -162,6 +162,7 @@ func NewClient(opts ...option.RequestOption) (r Client) {
 	r.GuideGroups = NewGuideGroupService(opts...)
 	r.Domains = NewDomainService(opts...)
 	r.SigningKeys = NewSigningKeyService(opts...)
+	r.Analytics = NewAnalyticsService(opts...)
 
 	return
 }
