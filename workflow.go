@@ -7639,8 +7639,7 @@ type WorkflowGetParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -7666,8 +7665,7 @@ type WorkflowListParams struct {
 	// The cursor to fetch entries before.
 	Before param.Opt[string] `query:"before,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -7706,8 +7704,7 @@ type WorkflowActivateParams struct {
 	// will activate the workflow.
 	Status bool `json:"status" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -7732,8 +7729,7 @@ func (r WorkflowActivateParams) URLQuery() (v url.Values, err error) {
 
 type WorkflowAnalyticsParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The end of the range, as an RFC 3339 timestamp. Defaults to now.
 	EndingAt param.Opt[time.Time] `query:"ending_at,omitzero" format:"date-time" json:"-"`
@@ -7772,8 +7768,7 @@ const (
 
 type WorkflowDiscardParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -7806,8 +7801,7 @@ type WorkflowRunParams struct {
 	// rejected.
 	StepRef param.Opt[string] `json:"step_ref,omitzero"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -8025,8 +8019,7 @@ type WorkflowUpsertParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// Whether to commit the resource at the same time as modifying it.
 	Commit param.Opt[bool] `query:"commit,omitzero" json:"-"`
@@ -8061,8 +8054,7 @@ type WorkflowValidateParams struct {
 	// A workflow request for upserting a workflow.
 	Workflow WorkflowRequestParam `json:"workflow,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`

@@ -41,7 +41,7 @@ func NewBranchService(opts ...option.RequestOption) (r BranchService) {
 	return
 }
 
-// Creates a new branch off of the development environment with the given slug.
+// Creates a new branch with the given slug off of an environment.
 func (r *BranchService) New(ctx context.Context, branchSlug string, body BranchNewParams, opts ...option.RequestOption) (res *Branch, err error) {
 	opts = slices.Concat(r.Options, opts)
 	if branchSlug == "" {
@@ -103,7 +103,7 @@ func (r *BranchService) Delete(ctx context.Context, branchSlug string, body Bran
 	return err
 }
 
-// Rebases a branch onto the development environment, bringing in new and updated
+// Rebases a branch onto its parent environment, bringing in new and updated
 // resources while preserving commits made on the branch.
 func (r *BranchService) Rebase(ctx context.Context, branchSlug string, body BranchRebaseParams, opts ...option.RequestOption) (res *Branch, err error) {
 	opts = slices.Concat(r.Options, opts)

@@ -1214,8 +1214,7 @@ type PartialGetParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -1241,8 +1240,7 @@ type PartialListParams struct {
 	// The cursor to fetch entries before.
 	Before param.Opt[string] `query:"before,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -1278,8 +1276,7 @@ func (r PartialDeleteParams) URLQuery() (v url.Values, err error) {
 
 type PartialDiscardParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -1298,8 +1295,7 @@ type PartialPreviewParams struct {
 	// A partial object with attributes to update or create a partial.
 	Partial PartialRequestParam `json:"partial,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -1367,8 +1363,7 @@ type PartialUpsertParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// Whether to commit the resource at the same time as modifying it.
 	Commit param.Opt[bool] `query:"commit,omitzero" json:"-"`
@@ -1403,8 +1398,7 @@ type PartialValidateParams struct {
 	// A partial object with attributes to update or create a partial.
 	Partial PartialRequestParam `json:"partial,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`

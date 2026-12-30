@@ -596,8 +596,7 @@ type GoalGetParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -623,8 +622,7 @@ type GoalListParams struct {
 	// The cursor to fetch entries before.
 	Before param.Opt[string] `query:"before,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -733,8 +731,7 @@ type GoalValidateParams struct {
 	// A goal payload for upsert or validate.
 	Goal GoalRequestParam `json:"goal,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`

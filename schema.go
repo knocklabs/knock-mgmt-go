@@ -295,8 +295,7 @@ func (r *SchemaValidateResponse) UnmarshalJSON(data []byte) error {
 
 type SchemaGetParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The object collection, required when `item_type` is `object`.
 	Collection param.Opt[string] `query:"collection,omitzero" json:"-"`
@@ -315,8 +314,7 @@ func (r SchemaGetParams) URLQuery() (v url.Values, err error) {
 
 type SchemaListParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -338,8 +336,7 @@ type SchemaUpsertParams struct {
 	// unchanged.
 	Schema ItemSchemaRequestParam `json:"schema,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The object collection, required when `item_type` is `object`.
 	Collection param.Opt[string] `query:"collection,omitzero" json:"-"`
@@ -369,8 +366,7 @@ type SchemaValidateParams struct {
 	// unchanged.
 	Schema ItemSchemaRequestParam `json:"schema,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The object collection, required when `item_type` is `object`.
 	Collection param.Opt[string] `query:"collection,omitzero" json:"-"`

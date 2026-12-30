@@ -603,8 +603,7 @@ type EmailLayoutGetParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -630,8 +629,7 @@ type EmailLayoutListParams struct {
 	// The cursor to fetch entries before.
 	Before param.Opt[string] `query:"before,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -668,8 +666,7 @@ func (r EmailLayoutDeleteParams) URLQuery() (v url.Values, err error) {
 
 type EmailLayoutDefaultParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -687,8 +684,7 @@ func (r EmailLayoutDefaultParams) URLQuery() (v url.Values, err error) {
 
 type EmailLayoutDiscardParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -713,8 +709,7 @@ type EmailLayoutPreviewParams struct {
 	// The tenant to associate with the preview. Must not contain whitespace.
 	Tenant param.Opt[string] `json:"tenant,omitzero"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -790,8 +785,7 @@ type EmailLayoutUpsertParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// Whether to commit the resource at the same time as modifying it.
 	Commit param.Opt[bool] `query:"commit,omitzero" json:"-"`
@@ -827,8 +821,7 @@ type EmailLayoutValidateParams struct {
 	// A request to update or create an email layout.
 	EmailLayout EmailLayoutRequestParam `json:"email_layout,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`

@@ -83,6 +83,73 @@ func (r *MessageTypeService) ListAutoPaging(ctx context.Context, query MessageTy
 	return pagination.NewEntriesCursorAutoPager(r.List(ctx, query, opts...))
 }
 
+// Archives a message type by key across all environments and branches, not only
+// the one in the request. The token needs the `message_types:manage` permission in
+// every environment that holds a copy of the message type.
+//
+// When the environment is omitted, the account default is used. Message types are
+// an account-shared catalog stored in Development, so archiving from any root
+// environment archives that same message type. Archiving renames the message
+// type's key, so a new message type can use the key.
+//
+// Returns a 422 with the code `message_type_in_use` while a guide in any
+// environment uses the message type, in its current or committed version. Remove
+// it from those guides first. Returns a 404 when no live message type has the key,
+// including when it's already archived.
+func (r *MessageTypeService) Delete(ctx context.Context, messageTypeKey string, body MessageTypeDeleteParams, opts ...option.RequestOption) (res *MessageTypeDeleteResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if messageTypeKey == "" {
+		err = errors.New("missing required message_type_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/message_types/%s", messageTypeKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodDelete, path, body, &res, opts...)
+	return res, err
+}
+
+// Discards the uncommitted changes to a message type, returning it to its last
+// committed version. Only the copy the request reads is changed: the branch's copy
+// when a branch is given, otherwise the shared Development catalog.
+//
+// When the environment is omitted, the account default is used. Returns the
+// message type unchanged when it has no uncommitted changes. Returns a 422 when
+// the message type has never been committed, or can't be changed in the
+// environment.
+func (r *MessageTypeService) Discard(ctx context.Context, messageTypeKey string, body MessageTypeDiscardParams, opts ...option.RequestOption) (res *MessageTypeDiscardResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if messageTypeKey == "" {
+		err = errors.New("missing required message_type_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/message_types/%s/discard", messageTypeKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
+// Restores an archived message type by its original key, with every copy archived
+// alongside it in other environments and branches. The token needs the
+// `message_types:manage` permission in every environment that holds a copy of the
+// archived message type.
+//
+// When the environment is omitted, the account default is used. Message types are
+// an account-shared catalog stored in Development, so unarchiving from any root
+// environment restores that same message type. When the key was archived more than
+// once, the most recent archive is restored.
+//
+// Returns a 404 when the key isn't archived, including when an earlier or
+// concurrent request already restored it. Returns a 422 with the code `key_in_use`
+// when a live message type uses the key.
+func (r *MessageTypeService) Unarchive(ctx context.Context, messageTypeKey string, body MessageTypeUnarchiveParams, opts ...option.RequestOption) (res *MessageTypeUnarchiveResponse, err error) {
+	opts = slices.Concat(r.Options, opts)
+	if messageTypeKey == "" {
+		err = errors.New("missing required message_type_key parameter")
+		return nil, err
+	}
+	path := fmt.Sprintf("v1/message_types/%s/unarchive", messageTypeKey)
+	err = requestconfig.ExecuteNewRequest(ctx, http.MethodPut, path, body, &res, opts...)
+	return res, err
+}
+
 // Updates a message type, or creates a new one if it does not yet exist.
 //
 // When the environment is omitted, the account default is used. Message types are
@@ -1011,6 +1078,62 @@ func (u MessageTypeVariantFieldUnionParam) GetAction() *shared.MessageTypeTextFi
 	return nil
 }
 
+// The response from archiving a message type.
+type MessageTypeDeleteResponse struct {
+	// The result of the archive operation.
+	Result string `json:"result" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		Result      respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageTypeDeleteResponse) RawJSON() string { return r.JSON.raw }
+func (r *MessageTypeDeleteResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the MessageType response under the `message_type` key.
+type MessageTypeDiscardResponse struct {
+	// A message type is a schema for a message that maps to a UI component or element
+	// within your application.
+	MessageType MessageType `json:"message_type" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		MessageType respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageTypeDiscardResponse) RawJSON() string { return r.JSON.raw }
+func (r *MessageTypeDiscardResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
+// Wraps the MessageType response under the `message_type` key.
+type MessageTypeUnarchiveResponse struct {
+	// A message type is a schema for a message that maps to a UI component or element
+	// within your application.
+	MessageType MessageType `json:"message_type" api:"required"`
+	// JSON contains metadata for fields, check presence with [respjson.Field.Valid].
+	JSON struct {
+		MessageType respjson.Field
+		ExtraFields map[string]respjson.Field
+		raw         string
+	} `json:"-"`
+}
+
+// Returns the unmodified JSON received from the API
+func (r MessageTypeUnarchiveResponse) RawJSON() string { return r.JSON.raw }
+func (r *MessageTypeUnarchiveResponse) UnmarshalJSON(data []byte) error {
+	return apijson.UnmarshalRoot(data, r)
+}
+
 // Wraps the MessageType response under the `message_type` key.
 type MessageTypeUpsertResponse struct {
 	// A message type is a schema for a message that maps to a UI component or element
@@ -1053,8 +1176,7 @@ type MessageTypeGetParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -1080,8 +1202,7 @@ type MessageTypeListParams struct {
 	// The cursor to fetch entries before.
 	Before param.Opt[string] `query:"before,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
@@ -1101,6 +1222,54 @@ func (r MessageTypeListParams) URLQuery() (v url.Values, err error) {
 	})
 }
 
+type MessageTypeDeleteParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [MessageTypeDeleteParams]'s query parameters as
+// `url.Values`.
+func (r MessageTypeDeleteParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type MessageTypeDiscardParams struct {
+	// The slug of a branch to use. When `environment` is omitted, the branch is
+	// resolved from the account's default environment.
+	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [MessageTypeDiscardParams]'s query parameters as
+// `url.Values`.
+func (r MessageTypeDiscardParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
+type MessageTypeUnarchiveParams struct {
+	// The environment slug. When omitted, the account's default environment is used.
+	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`
+	paramObj
+}
+
+// URLQuery serializes [MessageTypeUnarchiveParams]'s query parameters as
+// `url.Values`.
+func (r MessageTypeUnarchiveParams) URLQuery() (v url.Values, err error) {
+	return apiquery.MarshalWithSettings(r, apiquery.QuerySettings{
+		ArrayFormat:  apiquery.ArrayQueryFormatBrackets,
+		NestedFormat: apiquery.NestedQueryFormatBrackets,
+	})
+}
+
 type MessageTypeUpsertParams struct {
 	// A request to create a message type.
 	MessageType MessageTypeRequestParam `json:"message_type,omitzero" api:"required"`
@@ -1110,8 +1279,7 @@ type MessageTypeUpsertParams struct {
 	// Whether to annotate the resource. Only used in the Knock CLI.
 	Annotate param.Opt[bool] `query:"annotate,omitzero" json:"-"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// Whether to commit the resource at the same time as modifying it.
 	Commit param.Opt[bool] `query:"commit,omitzero" json:"-"`
@@ -1153,8 +1321,7 @@ type MessageTypeValidateParams struct {
 	// A request to create a message type.
 	MessageType MessageTypeRequestParam `json:"message_type,omitzero" api:"required"`
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The environment slug. When omitted, the account's default environment is used.
 	Environment param.Opt[string] `query:"environment,omitzero" json:"-"`

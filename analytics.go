@@ -160,8 +160,7 @@ func (r *AnalyticsMessagesResponseSeries) UnmarshalJSON(data []byte) error {
 
 type AnalyticsMessagesParams struct {
 	// The slug of a branch to use. When `environment` is omitted, the branch is
-	// resolved from Development after the account default is injected. When
-	// `environment` is supplied, it must be `"development"`.
+	// resolved from the account's default environment.
 	Branch param.Opt[string] `query:"branch,omitzero" json:"-"`
 	// The end of the range, as an RFC 3339 timestamp. Defaults to now.
 	EndingAt param.Opt[time.Time] `query:"ending_at,omitzero" format:"date-time" json:"-"`
