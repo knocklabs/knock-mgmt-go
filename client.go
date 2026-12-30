@@ -93,6 +93,9 @@ type Client struct {
 	// Analytics report message counts and engagement for the resources in an
 	// environment.
 	Analytics AnalyticsService
+	// API logs record the requests made to the Knock API in an environment and the
+	// responses they got.
+	APILogs APILogService
 }
 
 // DefaultClientOptions read from the environment (KNOCK_SERVICE_TOKEN,
@@ -163,6 +166,7 @@ func NewClient(opts ...option.RequestOption) (r Client) {
 	r.Domains = NewDomainService(opts...)
 	r.SigningKeys = NewSigningKeyService(opts...)
 	r.Analytics = NewAnalyticsService(opts...)
+	r.APILogs = NewAPILogService(opts...)
 
 	return
 }
